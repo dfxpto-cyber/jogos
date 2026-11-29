@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Festa de Vale de Cegonhas</title>
+<meta name="description" content="Aventura de texto acessível, em português: uma noite de festa numa aldeia transmontana.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;800&display=swap">
+<style>
+/* VOICE: brincalhão e caloroso, uma noite de arraial contada ao serão.
+   IDEA: o cartaz de festa de aldeia colado ao poste, com fio de luzes por cima.
+   PICTURE: a cena pixelizada do Cardputer, grande, emoldurada como um palco.
+   COLOUR and TYPE: noite de xisto azul-tinta, papel de cartaz amarelo, vermelho de telha; Alegreya Sans.
+   LAYOUT: título e pontos em cima, cena, texto, menu numa coluna; lado a lado acima de 900px. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f3ead2,#11162b);--ink:light-dark(#1b1a24,#f2ecdc);--soft:light-dark(#5a5464,#b9b3c9);
+ --card:light-dark(#fffaf0,#1b2140);--line:light-dark(#d9cca8,#2f3765);--accent:#c8361f;--accent2:light-dark(#8a5a00,#ffd166);
+ --focus:light-dark(#0b5cd5,#ffd166)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+.lights{height:22px;background:radial-gradient(circle at 12px 8px,#ffd166 0 4px,transparent 5px) 0 0/48px 22px,
+ radial-gradient(circle at 36px 13px,#ef476f 0 4px,transparent 5px) 0 0/48px 22px,
+ radial-gradient(circle at 24px 11px,#06d6a0 0 3.5px,transparent 4.5px) 0 0/48px 22px;border-top:2px solid var(--line)}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:14px max(4vw,16px) 6px;max-width:1240px;margin:auto}
+h1{margin:0;font-size:clamp(28px,4.5vw,46px);line-height:1.05;font-weight:800;text-wrap:balance}
+.score{font-size:20px;font-weight:800;color:var(--accent2);white-space:nowrap}
+.where{color:var(--soft);font-weight:500}
+main{max-width:1240px;margin:auto;padding:8px max(4vw,16px) 40px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.left{grid-row:span 2}}
+.stage{margin:0;background:#000;border:6px solid #5b3a24;border-radius:6px;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+.stage img{display:block;width:100%;aspect-ratio:240/64;image-rendering:pixelated;image-rendering:crisp-edges}
+.stage figcaption{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#log{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 18px;margin-top:16px;max-height:52vh;overflow:auto}
+#log p{margin:12px 0;max-width:68ch}
+#log p.old{color:var(--soft)}
+#log p.sep{border-top:1px dashed var(--line);margin:0;height:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+h2{margin:0 0 10px;font-size:21px;line-height:1.2}
+.menu{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 14px;text-align:left;width:100%;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button.back{color:var(--soft)}
+.toggles{display:flex;flex-wrap:wrap;gap:8px}
+.toggles button{width:auto}
+.toggles button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.hint{color:var(--soft);font-size:15px;margin:10px 0 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 30px;color:var(--soft);font-size:15px}footer a{color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){#log p.new{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<div class="lights" aria-hidden="true"></div>
+<header>
+ <h1>A Festa de Vale de Cegonhas</h1>
+ <div><span class="where" id="where"></span> <span class="score" id="score" aria-live="off"></span></div>
+</header>
+<main>
+ <div class="left">
+  <figure class="stage" id="stage" hidden>
+   <img id="scene" alt="">
+   <figcaption id="scenecap"></figcaption>
+  </figure>
+  <div id="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Texto do jogo" tabindex="0"></div>
+ </div>
+ <section class="panel" aria-labelledby="menutitle">
+  <h2 id="menutitle">Menu</h2>
+  <ul class="menu" id="menu"></ul>
+  <p class="hint" id="hint">Setas para cima e para baixo: escolher. Enter ou seta para a direita: confirmar. Escape ou seta para a esquerda: voltar.</p>
+ </section>
+ <section class="panel" aria-label="Opções">
+  <div class="toggles">
+   <button id="tVoz" aria-pressed="false">Voz do navegador</button>
+   <button id="tSom" aria-pressed="true">Sons</button>
+  </div>
+  <p class="hint">Quem usa leitor de ecrã ouve o texto pelo próprio leitor; a voz do navegador é para quem não usa. O jogo fica guardado neste navegador.</p>
+ </section>
+</main>
+<footer>Uma aventura do Canivete Suíço Digital Acessível, escrita primeiro para o M5Stack Cardputer. <a href="https://angulocego.org/">Voltar ao Ângulo Cego</a>.</footer>
+<script>
+/*
+ * "A Festa de Vale de Cegonhas": o motor e a história, em JavaScript.
+ * Tradução fiel de main/aventura.c (o jogo do Cardputer): os mesmos textos,
+ * os mesmos pontos, as mesmas maneiras de perder. tests/web/paridade.sh
+ * compara as transcrições das duas versões.
+ *
+ * Marcas no texto: {masculino|feminino|neutro} conforme a personagem, e
+ * {N} para o nome dela.
+ */
+(function (root) {
+	"use strict";
+
+	const V = { OLHAR: 0, FALAR: 1, APANHAR: 2, USAR: 3, DAR: 4, IR: 5, TENTAR: 6, MOCHILA: 7, COUNT: 8 };
+	const SND = { PONTOS: 1, MORTE: 2, VITORIA: 3, PASSOS: 4, JUKEBOX: 5, SINO: 6, AGUA: 7, CABRA: 8, PORTA: 9, BEIJO: 10, VIRA: 11 };
+	const RES = { OK: 0, MORREU: 1, GANHOU: 2, MUDOU_SALA: 4 };
+
+	const R_PARAGEM = 0, R_LARGO = 1, R_CAFE = 2, R_WC = 3, R_MERCEARIA = 4, R_IGREJA = 5, R_HORTA = 6,
+		R_RIBEIRA = 7, R_ALAMBIQUE = 8, R_ARRAIAL = 9, R_COUNT = 10;
+
+	const ROOM_NAME = [
+		"Paragem do autocarro", "Largo da Igreja", "Café O Bicas", "Casa de banho do café",
+		"Mercearia da Dona Albertina", "Igreja", "Horta do Ti Zé", "Ribeira",
+		"Alambique da Ti Glória", "Arraial",
+	];
+
+	const EXITS = [
+		[R_LARGO],
+		[R_ARRAIAL, R_CAFE, R_MERCEARIA, R_IGREJA, R_HORTA, R_PARAGEM],
+		[R_LARGO, R_WC],
+		[R_CAFE],
+		[R_LARGO],
+		[R_LARGO],
+		[R_LARGO, R_RIBEIRA],
+		[R_HORTA, R_ALAMBIQUE],
+		[R_RIBEIRA],
+		[R_LARGO],
+	];
+
+	let k = 0;
+	const T_HORARIO = k++, T_CARTAZ = k++, T_BANCO = k++,
+		T_FONTE = k++, T_ZE = k++,
+		T_BICAS = k++, T_JUKEBOX = k++, T_ODETE = k++,
+		T_ESPELHO = k++, T_PAREDE = k++,
+		T_ALBERTINA = k++, T_PRATELEIRA = k++,
+		T_PRIOR = k++, T_ESMOLAS = k++, T_SINO = k++,
+		T_CABRA = k++, T_FIGUEIRA = k++, T_CANA = k++,
+		T_AGUA = k++, T_BRILHO = k++,
+		T_GLORIA = k++, T_ALAMBIQUE = k++,
+		T_ARI = k++, T_BANDA = k++, T_FARTURAS = k++,
+		T_COUNT = k;
+
+	const THING = [];
+	THING[T_HORARIO] = [R_PARAGEM, false, "Horário"];
+	THING[T_CARTAZ] = [R_PARAGEM, false, "Cartaz da festa"];
+	THING[T_BANCO] = [R_PARAGEM, false, "Banco de pedra"];
+	THING[T_FONTE] = [R_LARGO, false, "Fonte"];
+	THING[T_ZE] = [R_LARGO, true, "Ti Zé Manel"];
+	THING[T_BICAS] = [R_CAFE, true, "O Bicas"];
+	THING[T_JUKEBOX] = [R_CAFE, false, "Jukebox"];
+	THING[T_ODETE] = [R_CAFE, true, "Dona Odete"];
+	THING[T_ESPELHO] = [R_WC, false, "Espelho"];
+	THING[T_PAREDE] = [R_WC, false, "Recados na parede"];
+	THING[T_ALBERTINA] = [R_MERCEARIA, true, "Dona Albertina"];
+	THING[T_PRATELEIRA] = [R_MERCEARIA, false, "Água de Alfazema na prateleira"];
+	THING[T_PRIOR] = [R_IGREJA, true, "Prior Anselmo"];
+	THING[T_ESMOLAS] = [R_IGREJA, false, "Caixa das esmolas"];
+	THING[T_SINO] = [R_IGREJA, false, "Corda do sino"];
+	THING[T_CABRA] = [R_HORTA, true, "Jacinta, a cabra"];
+	THING[T_FIGUEIRA] = [R_HORTA, false, "Figueira"];
+	THING[T_CANA] = [R_HORTA, false, "Cana de pesca"];
+	THING[T_AGUA] = [R_RIBEIRA, false, "Água da ribeira"];
+	THING[T_BRILHO] = [R_RIBEIRA, false, "Coisa a brilhar no fundo"];
+	THING[T_GLORIA] = [R_ALAMBIQUE, true, "Ti Glória"];
+	THING[T_ALAMBIQUE] = [R_ALAMBIQUE, false, "Alambique"];
+	THING[T_ARI] = [R_ARRAIAL, true, "Ari"];
+	THING[T_BANDA] = [R_ARRAIAL, true, "Os Cegonhas do Ritmo, a banda"];
+	THING[T_FARTURAS] = [R_ARRAIAL, false, "Barraca das farturas"];
+
+	const I_TELEMOVEL = 0, I_BILHETE = 1, I_CARTAZ = 2, I_MOEDA = 3, I_FIGOS = 4, I_CANA = 5, I_DENTADURA = 6,
+		I_COLONIA = 7, I_MEDRONHO = 8, I_NOTA = 9, I_COUNT = 10;
+
+	const ITEM_NAME = [
+		"Telemóvel", "Bilhete do autocarro", "Cartaz da festa", "Moeda de dois euros",
+		"Figos", "Cana de pesca", "Dentadura", "Água de Alfazema", "Garrafa de medronho",
+		"Nota de cinco euros",
+	];
+
+	const F_CARTAZ = 1 << 0, F_MOEDA = 1 << 1, F_CABRA = 1 << 2, F_FIGOS = 1 << 3, F_CANA = 1 << 4,
+		F_DENTADURA = 1 << 5, F_COLONIA = 1 << 6, F_PERFUME = 1 << 7, F_MEDRONHO = 1 << 8,
+		F_ARI_MEDRONHO = 1 << 9, F_DANCA = 1 << 10, F_SINO_PEDIDO = 1 << 11, F_SINO = 1 << 12,
+		F_BANDA = 1 << 13, F_ARI = 1 << 14, F_ZE_ARI = 1 << 15, F_ALB_PEDIU = 1 << 16, F_GLORIA_PEDIU = 1 << 17,
+		P_CARTAZ = 1 << 20, P_MOEDA = 1 << 21, P_CABRA = 1 << 22, P_FIGOS = 1 << 23,
+		P_CANA = 1 << 24, P_DENTADURA = 1 << 25, P_MEDRONHO = 1 << 26, P_COLONIA = 1 << 27,
+		P_PERFUME = 1 << 28, P_DANCA = 1 << 29, P_SINO = 1 << 30, P_BANDA = 1 << 31;
+
+	const HAS = (g, i) => (g.inv & (1 << i)) !== 0;
+	const GIVE = (g, i) => { g.inv |= (1 << i); };
+	const TAKE = (g, i) => { g.inv &= ~(1 << i); };
+	const FL = (g, f) => (g.flags & f) !== 0;
+
+	/* ---------------- texto ---------------- */
+
+	const NAMES = ["Cláudio", "Cláudia", "Claude"];
+
+	function playerName(gender) {
+		return NAMES[gender >= 0 && gender < 3 ? gender : 0];
+	}
+
+	function expand(g, t) {
+		return t.replace(/\{([^}]*)\}/g, (m, inner) => {
+			if (inner === "N") return playerName(g.gender);
+			const parts = inner.split("|");
+			return parts[Math.min(g.gender, parts.length - 1)];
+		});
+	}
+
+	function say(g, io, t) {
+		if (io && io.say) io.say(expand(g, t));
+	}
+
+	function sound(io, s) {
+		if (io && io.sound) io.sound(s);
+	}
+
+	function award(g, io, pflag, pts) {
+		if (g.flags & pflag) return;
+		g.flags |= pflag;
+		g.score += pts;
+		sound(io, SND.PONTOS);
+		say(g, io, "Mais " + pts + " pontos.");
+	}
+
+	/* ---------------- estado ---------------- */
+
+	function newGame(gender) {
+		const g = {
+			v: 1, room: R_PARAGEM, gender: gender >= 0 && gender < 3 ? gender : 0, score: 0,
+			ari_fails: 0, goat_warn: 0, steal_warn: 0, moves: 0, flags: 0, inv: 0,
+		};
+		GIVE(g, I_TELEMOVEL);
+		GIVE(g, I_BILHETE);
+		return g;
+	}
+
+	function valid(g) {
+		return !!g && g.v === 1 && g.room >= 0 && g.room < R_COUNT && g.gender >= 0 && g.gender < 3 &&
+			g.score >= 0 && g.score <= 100;
+	}
+
+	function intro(g, io) {
+		say(g, io,
+			"Vale de Cegonhas, aldeia de xisto do interior transmontano, ao pé do Douro Internacional, sábado à noite. O último autocarro deixou-te na paragem " +
+			"e o próximo só passa na segunda-feira. Por azar, ou por sorte, hoje é a Festa do Medronho, e a " +
+			"aldeia inteira só fala de uma coisa: Ari, a pessoa mais desejada de Trás-os-Montes. Diz-se que quem " +
+			"dançar o vira com Ari à meia-noite nunca mais volta igual para a cidade. Tu, {N}, " +
+			"acabad{o|a|e} de levar com os pés em Lisboa, achas que mereces uma noite assim. Boa sorte. " +
+			"Vais precisar.");
+	}
+
+	function visible(g, t) {
+		if (THING[t][0] !== g.room) return false;
+		switch (t) {
+		case T_CARTAZ: return !FL(g, F_CARTAZ);
+		case T_CANA: return !FL(g, F_CANA);
+		case T_BRILHO: return !FL(g, F_DENTADURA);
+		case T_PRATELEIRA: return !FL(g, F_COLONIA);
+		default: return true;
+		}
+	}
+
+	function look(g, io) {
+		let b = "";
+		switch (g.room) {
+		case R_PARAGEM:
+			b = "Paragem do autocarro. Um banco de pedra e um horário desbotado pelo sol" +
+				(FL(g, F_CARTAZ) ? "" : ", e um cartaz da festa colado ao poste") +
+				". Ao fundo ouve-se a música do arraial. O caminho segue para o Largo da Igreja.";
+			break;
+		case R_LARGO:
+			b = "Largo da Igreja. No meio, uma fonte velha cheia de moedas e de desejos por " +
+				"cumprir. O Ti Zé Manel está sentado no banco, a ver quem passa, que é o desporto oficial da " +
+				"aldeia. Daqui vai-se ao arraial, ao Café O Bicas, à mercearia, à igreja, à horta do Ti Zé e à " +
+				"paragem do autocarro.";
+			break;
+		case R_CAFE:
+			b = "Café O Bicas. Cheira a bagaço e a tremoços. O Bicas limpa copos atrás do " +
+				"balcão; a Dona Odete, setenta anos e saia de folhos, bate o pé ao ritmo de coisa nenhuma; e ao " +
+				"canto brilha uma jukebox dos anos setenta. Há uma porta para a casa de banho.";
+			break;
+		case R_WC:
+			b = "A casa de banho do café. Um espelho rachado, um lavatório que pinga e uma " +
+				"parede cheia de recados escritos à mão.";
+			break;
+		case R_MERCEARIA:
+			b = "Mercearia da Dona Albertina. Vende-se de tudo: chouriços, pilhas, rebuçados e " +
+				"notícias da vida alheia. " +
+				(FL(g, F_COLONIA) ? "Na prateleira das velas ficou um espaço vazio onde estava a Água de Alfazema."
+					: "Numa prateleira, ao lado das velas, há um frasco de Água de Alfazema.");
+			break;
+		case R_IGREJA:
+			b = "Igreja de Vale de Cegonhas, fresca e silenciosa. " +
+				(FL(g, F_SINO) ? "O Prior Anselmo, aliviado, conta as velas."
+					: "O Prior Anselmo anda de um lado para o outro, aflito.") +
+				" Ao pé da porta há uma caixa das esmolas e, num canto, a corda do sino.";
+			break;
+		case R_HORTA:
+			b = "Horta do Ti Zé. " +
+				(FL(g, F_FIGOS) ? "Uma figueira, já sem figos ao alcance da mão." : "Uma figueira carregada de figos maduros.") +
+				(FL(g, F_CANA) ? "" : " Encostada ao muro, uma cana de pesca.") +
+				" A guardar tudo isto está a Jacinta, " +
+				(FL(g, F_CABRA) ? "uma cabra que agora só tem olhos para o cartaz da festa que está a mastigar."
+					: "uma cabra com cara de poucos amigos.") +
+				" Um carreiro desce para a ribeira.";
+			break;
+		case R_RIBEIRA:
+			b = "A ribeira. A água corre fria e escura entre os juncos, e a lua faz-lhe reflexos." +
+				(FL(g, F_DENTADURA) ? "" : " No fundo, perto da margem, há qualquer coisa a brilhar.") +
+				" Subindo, volta-se à horta; seguindo a margem, chega-se ao alambique da Ti Glória.";
+			break;
+		case R_ALAMBIQUE:
+			b = "O alambique da Ti Glória. Um caldeirão de cobre a fumegar e um cheiro a " +
+				"medronho que embebeda só de respirar. A Ti Glória, oitenta e dois anos e um olhar de quem já " +
+				"viu tudo e ainda quer ver mais, mexe no lume.";
+			break;
+		case R_ARRAIAL:
+			b = "O arraial. Luzes coloridas, cheiro a farturas, e no palco Os Cegonhas do Ritmo tocam " +
+				(FL(g, F_BANDA) ? "o vira, com toda a força" : "um bolero arrastado") +
+				". Junto à barraca das farturas está Ari: olhos escuros e o sorriso de quem sabe que todos olham. Meia aldeia finge que não está a olhar.";
+			break;
+		}
+		say(g, io, b);
+	}
+
+	function sceneVariant(g) {
+		switch (g.room) {
+		case R_PARAGEM: return FL(g, F_CARTAZ) ? 0 : 1;
+		case R_MERCEARIA: return FL(g, F_COLONIA) ? 0 : 1;
+		case R_HORTA: return (!FL(g, F_CANA) ? 1 : 0) + (FL(g, F_CABRA) ? 2 : 0);
+		case R_RIBEIRA: return FL(g, F_DENTADURA) ? 0 : 1;
+		case R_ARRAIAL: return FL(g, F_BANDA) ? 1 : 0;
+		default: return 0;
+		}
+	}
+
+	function describeScene(g, io) {
+		say(g, io, sceneText(g));
+	}
+
+	function sceneText(g) {
+		switch (g.room) {
+		case R_PARAGEM:
+			return "Na imagem: céu azul-escuro com estrelas e a lua cheia, à direita. À esquerda, o poste da " +
+				"paragem com a placa BUS" + (FL(g, F_CARTAZ) ? "" : " e um cartaz amarelo colado") +
+				". Ao centro, um banco de pedra cinzento. Ao fundo, os montes e três casas de " +
+				"xisto com telhados vermelhos e janelas acesas. Em baixo, a estrada.";
+		case R_LARGO:
+			return "Na imagem: ao centro, a igreja branca, com porta de madeira e o sino amarelo na torre. À " +
+				"volta, casas de xisto de telhados vermelhos e janelas acesas. À frente da igreja, a fonte azul. À " +
+				"direita, o Ti Zé Manel sentado no banco, de boina preta. A lua no canto de cima, à direita.";
+		case R_CAFE:
+			return "Na imagem: um interior castanho. Em cima, uma fila de garrafas verdes e cor de laranja. À " +
+				"esquerda, o Bicas atrás do balcão, de camisa branca e bigode preto. Ao meio, a Dona Odete, de saia " +
+				"vermelha e cabelo grisalho. À direita, a jukebox vermelha e amarela com luzes coloridas, e a porta da " +
+				"casa de banho.";
+		case R_WC:
+			return "Na imagem: azulejos brancos. À esquerda, um espelho azul rachado por cima do lavatório, " +
+				"que pinga. Ao meio, riscos coloridos na parede: são os recados. À direita, a sanita.";
+		case R_MERCEARIA:
+			return "Na imagem: duas prateleiras cheias de frascos e caixas de todas as cores" +
+				(FL(g, F_COLONIA) ? "" : "; na de baixo, à direita, o frasco lilás da Água de Alfazema") +
+				". À direita, uma fila de chouriços vermelhos pendurados. Atrás do balcão, a Dona Albertina, de bata azul e permanente " +
+				"branca.";
+		case R_IGREJA:
+			return "Na imagem: um interior branco. Ao centro, o altar de madeira com uma cruz dourada e duas " +
+				"velas. Bancos de madeira dos dois lados. À esquerda, a caixa das esmolas. À direita, o Prior, de batina " +
+				"preta e colarinho branco, e encostada à parede a corda do sino.";
+		case R_HORTA:
+			return "Na imagem: noite, com a lua à esquerda. Um muro de pedra cinzenta de ponta a ponta. À " +
+				"direita, a figueira verde cheia de figos lilases. À esquerda, a Jacinta, uma cabra branca de cornos" +
+				(FL(g, F_CABRA) ? ", com o cartaz amarelo na boca" : "") + "." +
+				(FL(g, F_CANA) ? "" : " Encostada ao muro, à direita, a cana de pesca.");
+		case R_RIBEIRA:
+			return "Na imagem: a lua no alto e o reflexo amarelo dela na água. Uma faixa de margem verde com " +
+				"juncos dos dois lados, e em baixo a água azul às riscas." +
+				(FL(g, F_DENTADURA) ? "" : " No fundo, à esquerda, uma coisa branca a brilhar.");
+		case R_ALAMBIQUE:
+			return "Na imagem: um caldeirão de cobre cor de laranja sobre o lume, com um tubo que vai até " +
+				"outra bola de cobre. À esquerda, duas pipas de madeira. À direita, a Ti Glória, toda de preto, de " +
+				"cabelo branco e batom vermelho.";
+		case R_ARRAIAL:
+			return "Na imagem: um fio de luzes coloridas de ponta a ponta. À esquerda, a barraca branca das " +
+				"farturas, de telhado vermelho. Ao meio, Ari, de camisa cor-de-rosa aberta e cabelo preto, e ao lado " +
+				"duas pessoas a olhar. À direita, no palco de madeira, a banda: acordeão, bombo e vocalista" +
+				(FL(g, F_BANDA) ? ", com notas de música no ar" : "") + ".";
+		}
+		return "";
+	}
+
+	function score(g, io) {
+		say(g, io, g.score + " pontos de 100.");
+	}
+
+	/* ---------------- opções ---------------- */
+
+	const O_VOLTA = 0, O_SELF = 1, O_THING = 100, O_ITEM = 200, O_TOPIC = 300, O_ACTION = 400;
+
+	const A_DESEJO = 0, A_BEBIDA = 1, A_ESPELHO = 2, A_AUTOCLISMO = 3, A_SINO = 4, A_ESMOLAS = 5,
+		A_MERGULHAR = 6, A_PROVAR = 7, A_DANCAR = 8, A_FARTURA = 9, A_BEBER = 10;
+	const ACTION_NAME = [
+		"Fazer um desejo na fonte", "Pedir uma bebida ao Bicas", "Ver-me ao espelho", "Puxar o autoclismo",
+		"Puxar a corda do sino", "Tirar dinheiro da caixa das esmolas", "Mergulhar na ribeira",
+		"Provar o medronho do alambique", "Convidar Ari para dançar", "Comprar uma fartura",
+		"Beber o medronho",
+	];
+
+	const VERB_NAME = ["Olhar", "Falar", "Apanhar", "Usar", "Dar", "Ir", "Tentar", "Mochila"];
+
+	function items(g, out) {
+		for (let i = 0; i < I_COUNT; i++)
+			if (HAS(g, i)) out.push({ id: O_ITEM + i, name: ITEM_NAME[i] });
+	}
+
+	function options(g, v) {
+		const out = [];
+		switch (v) {
+		case V.OLHAR:
+			out.push({ id: O_VOLTA, name: "À volta" });
+			for (let t = 0; t < T_COUNT; t++)
+				if (visible(g, t)) out.push({ id: O_THING + t, name: THING[t][2] });
+			items(g, out);
+			break;
+		case V.FALAR:
+			for (let t = 0; t < T_COUNT; t++)
+				if (visible(g, t) && THING[t][1]) out.push({ id: O_THING + t, name: THING[t][2] });
+			break;
+		case V.APANHAR:
+			for (let t = 0; t < T_COUNT; t++)
+				if (visible(g, t) && !THING[t][1]) out.push({ id: O_THING + t, name: THING[t][2] });
+			break;
+		case V.USAR:
+		case V.DAR:
+		case V.MOCHILA:
+			items(g, out);
+			break;
+		case V.IR:
+			for (const r of EXITS[g.room]) out.push({ id: r, name: ROOM_NAME[r] });
+			break;
+		case V.TENTAR: {
+			const add = (a) => out.push({ id: O_ACTION + a, name: ACTION_NAME[a] });
+			switch (g.room) {
+			case R_LARGO: add(A_DESEJO); break;
+			case R_CAFE: add(A_BEBIDA); break;
+			case R_WC: add(A_ESPELHO); add(A_AUTOCLISMO); break;
+			case R_IGREJA: add(A_SINO); add(A_ESMOLAS); break;
+			case R_RIBEIRA: add(A_MERGULHAR); break;
+			case R_ALAMBIQUE: add(A_PROVAR); break;
+			case R_ARRAIAL: add(A_DANCAR); add(A_FARTURA); break;
+			}
+			if (HAS(g, I_MEDRONHO)) add(A_BEBER);
+			break;
+		}
+		}
+		return out;
+	}
+
+	let tp = 0;
+	const TP_ZE_ARI = tp++, TP_ZE_FONTE = tp++, TP_ZE_ALDEIA = tp++, TP_ZE_CONSELHO = tp++,
+		TP_BICAS_JUKEBOX = tp++, TP_BICAS_BEBIDA = tp++, TP_BICAS_ARI = tp++,
+		TP_ODETE_DANCAR = tp++, TP_ODETE_VIRA = tp++,
+		TP_ALB_COLONIA = tp++, TP_ALB_MEXERICOS = tp++, TP_ALB_ARI = tp++,
+		TP_PRIOR_PASSA = tp++, TP_PRIOR_CONFESSAR = tp++, TP_PRIOR_ARI = tp++,
+		TP_CABRA_OLA = tp++, TP_CABRA_FESTAS = tp++,
+		TP_GLORIA_MEDRONHO = tp++, TP_GLORIA_ELOGIO = tp++, TP_GLORIA_ARI = tp++,
+		TP_ARI_APRESENTAR = tp++, TP_ARI_PIROPO = tp++, TP_ARI_GOSTOS = tp++, TP_ARI_DANCAR = tp++,
+		TP_BANDA_PEDIR = tp++, TP_BANDA_ELOGIO = tp++;
+
+	const TOPIC = [
+		[T_ZE, "Quem é Ari?"], [T_ZE, "A fonte"], [T_ZE, "A aldeia"], [T_ZE, "Pedir um conselho amoroso"],
+		[T_BICAS, "A jukebox"], [T_BICAS, "Pedir uma bebida"], [T_BICAS, "Ari"],
+		[T_ODETE, "Pedir para dançar"], [T_ODETE, "O vira"],
+		[T_ALBERTINA, "Comprar a Água de Alfazema"], [T_ALBERTINA, "Mexericos"], [T_ALBERTINA, "Ari"],
+		[T_PRIOR, "Perguntar o que se passa"], [T_PRIOR, "Confessar-me"], [T_PRIOR, "Ari"],
+		[T_CABRA, "Dizer olá"], [T_CABRA, "Fazer-lhe festas"],
+		[T_GLORIA, "Pedir uma garrafa de medronho"], [T_GLORIA, "Fazer-lhe um elogio"], [T_GLORIA, "Ari"],
+		[T_ARI, "Apresentar-me"], [T_ARI, "Dizer um piropo"], [T_ARI, "Perguntar do que Ari gosta"],
+		[T_ARI, "Convidar para dançar"],
+		[T_BANDA, "Pedir o vira"], [T_BANDA, "Elogiar a banda"],
+	];
+
+	function options2(g, v, a) {
+		const out = [];
+		if (v === V.FALAR) {
+			for (let i = 0; i < TOPIC.length; i++)
+				if (O_THING + TOPIC[i][0] === a) out.push({ id: O_TOPIC + i, name: TOPIC[i][1] });
+		} else if (v === V.USAR) {
+			out.push({ id: O_SELF, name: "Em mim" });
+			for (let t = 0; t < T_COUNT; t++)
+				if (visible(g, t)) out.push({ id: O_THING + t, name: THING[t][2] });
+		} else if (v === V.DAR) {
+			for (let t = 0; t < T_COUNT; t++)
+				if (visible(g, t) && THING[t][1]) out.push({ id: O_THING + t, name: THING[t][2] });
+		}
+		return out;
+	}
+
+	/* ---------------- acções ---------------- */
+
+	function lose(g, io, text) {
+		sound(io, SND.MORTE);
+		say(g, io, text);
+		say(g, io, "Perdeste, com " + g.score + " pontos de 100. A aventura recomeça do início.");
+		return RES.MORREU;
+	}
+
+	function nothing(g, io) {
+		const L = [
+			"Isso não resulta.", "Não me parece boa ideia.",
+			"Experimentas, mas nada acontece. Felizmente, ninguém viu.",
+			"Hum. Não.",
+		];
+		say(g, io, L[g.moves % 4]);
+	}
+
+	function lookThing(g, io, t) {
+		switch (t) {
+		case T_HORARIO: say(g, io, "Próximo autocarro: segunda-feira às sete e um quarto. Alguém escreveu por baixo, à caneta: se tiveres sorte."); break;
+		case T_CARTAZ: say(g, io, "Festa do Medronho de Vale de Cegonhas. Arraial, farturas e baile até de madrugada. Em letra pequena: patrocínio da Mercearia Albertina, do Café O Bicas e da Funerária Paz Eterna."); break;
+		case T_BANCO: say(g, io, "Um banco de pedra, frio, onde gerações de namorados gravaram as iniciais. Algumas estão riscadas com raiva."); break;
+		case T_FONTE:
+			say(g, io, FL(g, F_MOEDA) ? "Na fonte só sobram cêntimos e um botão de calças. De quem será o botão, ninguém pergunta."
+				: "A fonte tem moedas de todos os tamanhos. Uma de dois euros brilha mesmo à beira.");
+			break;
+		case T_ZE: say(g, io, "Oitenta anos, boina, palito ao canto da boca. Sabe tudo sobre toda a gente, e o que não sabe inventa."); break;
+		case T_BICAS: say(g, io, "Bigode farto e um avental com nódoas de três festas diferentes. Olha para ti como quem calcula quanto vais gastar."); break;
+		case T_JUKEBOX: say(g, io, "Uma jukebox antiga. Um papel colado diz: só moedas de dois euros. Vira, número sete."); break;
+		case T_ODETE: say(g, io, "A Dona Odete foi campeã de vira em mil novecentos e setenta e quatro, e não deixa ninguém esquecer."); break;
+		case T_ESPELHO:
+			say(g, io, FL(g, F_PERFUME) ? "Vês {N} no espelho rachado, a cheirar a alfazema. Se fosses Ari, também te davas uma oportunidade."
+				: "Vês {N} no espelho rachado. Com boa vontade e pouca luz, até tens o teu encanto.");
+			break;
+		case T_PAREDE: say(g, io, "Recados na parede: o Bicas põe água no vinho. Ari, liga-me. E, em letra tremida: para uma noite inesquecível, Ti Glória, desde mil novecentos e cinquenta e dois."); break;
+		case T_ALBERTINA: say(g, io, "Sessenta anos, permanente feita no sábado, e uma memória de elefante para a vida dos outros."); break;
+		case T_PRATELEIRA: say(g, io, "Um frasco de Água de Alfazema, o perfume das avós portuguesas. Cinco euros, diz a etiqueta."); break;
+		case T_PRIOR: say(g, io, FL(g, F_SINO) ? "O Prior Anselmo, redondo, corado e finalmente sossegado." : "O Prior Anselmo, redondo e corado. Está nervoso e não pára de olhar para o relógio."); break;
+		case T_ESMOLAS: say(g, io, "Uma caixa de madeira com uma ranhura e um cadeado velho. Lá dentro tilintam as moedas dos pecadores arrependidos."); break;
+		case T_SINO: say(g, io, "Uma corda grossa que sobe até ao campanário."); break;
+		case T_CABRA:
+			say(g, io, FL(g, F_CABRA) ? "A Jacinta mastiga o cartaz de olhos fechados, em êxtase."
+				: "A Jacinta olha para ti, baixa a cabeça e raspa o chão com a pata. Não é um convite para dançar.");
+			break;
+		case T_FIGUEIRA: say(g, io, FL(g, F_FIGOS) ? "Já só há figos lá em cima, onde só os pássaros chegam." : "Figos roxos, maduros, a pedir para ser colhidos."); break;
+		case T_CANA: say(g, io, "Uma cana de pesca comprida, com anzol e tudo."); break;
+		case T_AGUA: say(g, io, "Água gelada da serra. Corre com mais força do que parece."); break;
+		case T_BRILHO: say(g, io, "Está no fundo, a um braço e meio da margem. Parece... uma dentadura."); break;
+		case T_GLORIA: say(g, io, "Pequena, enrugada, de avental preto e batom vermelho. Pisca-te o olho sem pudor nenhum."); break;
+		case T_ALAMBIQUE: say(g, io, "Cobre velho, remendado com arame. Pinga medronho gota a gota, como um relógio que conta bebedeiras."); break;
+		case T_ARI: say(g, io, "Ari. Cabelo solto, camisa aberta no ponto exacto entre o decente e o perigoso, e um riso que se ouve por cima da banda. Toda a gente quer dançar com Ari. Ari, pelos vistos, quer dançar com quem perceber o que Ari quer."); break;
+		case T_BANDA: say(g, io, "Os Cegonhas do Ritmo: um acordeão, uma bateria e um vocalista que já viu melhores dias. Tocam o que se lhes pedir, se o pedido vier acompanhado."); break;
+		case T_FARTURAS: say(g, io, "Farturas a fritar. O cheiro é quase tão tentador como Ari."); break;
+		}
+	}
+
+	const ITEM_DESC = [
+		"O teu telemóvel. Sem rede. Em Vale de Cegonhas, a rede social é o Ti Zé Manel.",
+		"O bilhete do autocarro, só de ida. Na altura pareceu boa ideia.",
+		"O cartaz da Festa do Medronho. Papel grosso, cola ainda fresca.",
+		"Uma moeda de dois euros, ainda molhada de desejos alheios.",
+		"Figos maduros, quentes do sol do dia.",
+		"Uma cana de pesca comprida, com anzol e tudo.",
+		"Uma dentadura postiça, com um dente de ouro. Sorri-te sozinha.",
+		"Água de Alfazema. Cheira a domingo de manhã e a casamento na aldeia.",
+		"Uma garrafa de medronho da Ti Glória. Cinquenta graus de pura lenda.",
+		"Uma nota de cinco euros, abençoada pelo Prior.",
+	];
+
+	function goatGuard(g, io) {
+		if (FL(g, F_CABRA)) return -1;
+		sound(io, SND.CABRA);
+		if (g.goat_warn === 0) {
+			g.goat_warn = 1;
+			say(g, io, "Mal estendes a mão, a Jacinta baixa a cabeça e avança dois passos. É o último aviso que vais ter.");
+			return RES.OK;
+		}
+		return lose(g, io, "A Jacinta marra-te com a força de um comboio. Voas por cima do muro, rolas pelo carreiro e " +
+			"cais na ribeira, onde a corrente te leva, com muita dignidade, até ao mar. Dizem que deste à " +
+			"costa do lado espanhol do Douro, sem calças e sem vontade de voltar.");
+	}
+
+	function take(g, io, t) {
+		let r;
+		switch (t) {
+		case T_CARTAZ:
+			g.flags |= F_CARTAZ;
+			GIVE(g, I_CARTAZ);
+			say(g, io, "Descolas o cartaz do poste com cuidado. Fica contigo.");
+			award(g, io, P_CARTAZ, 5);
+			return RES.OK;
+		case T_FONTE:
+			if (FL(g, F_MOEDA) || HAS(g, I_MOEDA)) {
+				say(g, io, "Só sobram cêntimos. Nem para um desejo pequenino.");
+				return RES.OK;
+			}
+			g.flags |= F_MOEDA;
+			GIVE(g, I_MOEDA);
+			say(g, io, "Olhas à volta e ninguém vê, excepto o Ti Zé, que vê sempre tudo. Lá se vai a tua sorte no amor, diz ele. Ficas com uma moeda de dois euros.");
+			award(g, io, P_MOEDA, 5);
+			return RES.OK;
+		case T_FIGUEIRA:
+			if ((r = goatGuard(g, io)) >= 0) return r;
+			if (FL(g, F_FIGOS)) {
+				say(g, io, "Os que sobram estão lá no alto. Os pássaros agradecem.");
+				return RES.OK;
+			}
+			g.flags |= F_FIGOS;
+			GIVE(g, I_FIGOS);
+			say(g, io, "Colhes uma mão-cheia de figos maduros. O Ti Zé vai jurar que foi a cabra.");
+			award(g, io, P_FIGOS, 5);
+			return RES.OK;
+		case T_CANA:
+			if ((r = goatGuard(g, io)) >= 0) return r;
+			g.flags |= F_CANA;
+			GIVE(g, I_CANA);
+			say(g, io, "Ficas com a cana de pesca. Comprida, flexível, e sem ninguém a reclamar.");
+			award(g, io, P_CANA, 5);
+			return RES.OK;
+		case T_BRILHO:
+			say(g, io, "Está fundo e a água está gelada. Precisavas de qualquer coisa comprida para lá chegar.");
+			return RES.OK;
+		case T_PRATELEIRA:
+			if (g.steal_warn++ === 0)
+				say(g, io, "A Dona Albertina dá-te uma palmada na mão. Isto não é Lisboa! Aqui paga-se, ou troca-se.");
+			else
+				say(g, io, "A Dona Albertina nem levanta os olhos: já te disse, querid{o|a|e}. Paga-se, ou troca-se.");
+			return RES.OK;
+		case T_AGUA:
+			say(g, io, "Molhas a mão. Está gelada. Ficas com a mão molhada, e mais nada.");
+			return RES.OK;
+		default:
+			say(g, io, "Não dá para levar isso.");
+			return RES.OK;
+		}
+	}
+
+	function drink(g, io) {
+		return lose(g, io, "Dás um gole. Depois outro. A partir do terceiro, as memórias falham. Acordas na segunda-feira " +
+			"de manhã na paragem, abraçad{o|a|e} ao horário, com o autocarro a buzinar. A festa acabou, Ari " +
+			"dançou com outra pessoa, e dizem que cantaste o hino nacional em cima da fonte.");
+	}
+
+	function dance(g, io) {
+		let why = null;
+		if (!FL(g, F_PERFUME))
+			why = "Ari aproxima-se, cheira o ar e recua. Cheiras a autocarro e a desilusão. Volta quando cheirares como deve ser.";
+		else if (!FL(g, F_ARI_MEDRONHO))
+			why = "Dançar a seco? Nem pensar, diz Ari. Ninguém me tira para dançar sem me trazer um medronho a sério.";
+		else if (!FL(g, F_DANCA))
+			why = "Ari puxa-te para a pista. Pisas-lhe o pé. Duas vezes. Não sabes o vira, pois não? Vai aprender, e depois falamos.";
+		else if (!FL(g, F_BANDA))
+			why = "Com este bolero? Eu só danço o vira, diz Ari. Convence a banda.";
+		if (why) {
+			g.ari_fails++;
+			say(g, io, why);
+			if (g.ari_fails >= 3)
+				return lose(g, io, "Ari suspira: três vezes já é teimosia. E vai dançar com o Presidente da Junta, que, diga-se, " +
+					"dança muito bem. Ficas a comer farturas sozinh{o|a|e} até de madrugada.");
+			say(g, io, g.ari_fails === 1 ? "Ari já te disse que não uma vez. À terceira, desiste de ti."
+				: "Ari já te disse que não duas vezes. Mais uma e acabou.");
+			return RES.OK;
+		}
+		sound(io, SND.VIRA);
+		say(g, io, "Ari pega-te na mão e leva-te para o meio da pista. O vira acelera, a Dona Odete grita da beira do " +
+			"palco, e tu rodas com Ari como se tivesses nascido em Vale de Cegonhas. À meia-noite em ponto, Ari " +
+			"encosta a boca ao teu ouvido: cheiras a alfazema e danças como gente. Sabes que o próximo autocarro " +
+			"só passa na segunda-feira? Sabes. E, pela primeira vez, ainda bem. O que aconteceu a seguir fica entre " +
+			"vocês, a lua e o Ti Zé Manel, que, claro, viu tudo.");
+		sound(io, SND.VITORIA);
+		say(g, io, "Fim. Ganhaste, com " + g.score + " pontos de 100. Parabéns, {N}!");
+		return RES.GANHOU;
+	}
+
+	function talk(g, io, topic) {
+		switch (topic) {
+		case TP_ZE_ARI:
+			g.flags |= F_ZE_ARI;
+			say(g, io, "Ari? Ah, Ari... Metade da aldeia suspira por Ari e a outra metade mente. Mas eu sei o segredo, que " +
+				"eu sei tudo. Ari só dança o vira, nunca o bolero. Só com quem cheire a alfazema, como as avós " +
+				"de antigamente. E nunca diz que não a um medronho da Ti Glória. Agora, o vira também se tem de " +
+				"saber dançar, e isso já é contigo.");
+			break;
+		case TP_ZE_FONTE:
+			say(g, io, "A fonte? Diz-se que quem lá tira uma moeda perde a sorte no amor. Eu tirei uma em mil novecentos e sessenta e casei três vezes. Tira as tuas conclusões.");
+			break;
+		case TP_ZE_ALDEIA:
+			say(g, io, "Aqui não se passa nada, e o que se passa, sei eu primeiro. Por exemplo: o Presidente da Junta vai regar a horta da cabeleireira todas as terças-feiras. E ela nem tem horta.");
+			break;
+		case TP_ZE_CONSELHO:
+			say(g, io, "Conselho? Na minha idade, o melhor conselho que te dou é este: aproveita enquanto as costas deixam.");
+			break;
+		case TP_BICAS_JUKEBOX:
+			say(g, io, "A jukebox só come moedas de dois euros. O vira é o número sete. Se o puseres, a Dona Odete ensina-te os passos de graça. Bem, de graça não: ela apalpa um bocadinho.");
+			break;
+		case TP_BICAS_BEBIDA:
+			say(g, io, "Mostra-me o dinheiro primeiro. Fiado, só para quem casou cá na terra. Queres casar? A minha prima está livre, e tem quintal.");
+			break;
+		case TP_BICAS_ARI:
+			say(g, io, "Ari esteve cá às oito. Bebeu um galão e deixou três corações partidos e uma gorjeta. Quem me dera ser assim.");
+			break;
+		case TP_ODETE_DANCAR:
+			say(g, io, FL(g, F_DANCA) ? "Já te ensinei tudo o que sei. Bem, quase tudo. O resto só depois das duas da manhã."
+				: "Sem música não danço, meu amor. Põe o número sete na jukebox e logo vês o que estas ancas ainda fazem.");
+			break;
+		case TP_ODETE_VIRA:
+			say(g, io, "O vira é como o amor: vira, vira, vira, e no fim ficas tont{o|a|e} e sem fôlego.");
+			break;
+		case TP_ALB_COLONIA:
+			if (FL(g, F_COLONIA)) {
+				say(g, io, "Já a levaste, e fizeste bom negócio. Os figos estavam divinais.");
+			} else if (!FL(g, F_ALB_PEDIU)) {
+				g.flags |= F_ALB_PEDIU;
+				say(g, io, "São cinco euros. Não tens? Então faz-me um favor: traz-me figos da figueira do Ti Zé. A minha " +
+					"compota de figo é famosa, e aquele forreta nunca mos dá. Figos por perfume, é negócio justo.");
+			} else {
+				say(g, io, "Figos, querid{o|a|e}. Sem figos não há perfume.");
+			}
+			break;
+		case TP_ALB_MEXERICOS:
+			say(g, io, "Não sou de mexericos, Deus me livre. Mas olha: o Prior anda aflito, porque o sacristão bebeu medronho " +
+				"a mais e não há quem toque o sino das onze. E a Ti Glória perdeu a dentadura. Onde, não sei, mas anda " +
+				"para aí a falar de banhos ao luar.");
+			break;
+		case TP_ALB_ARI:
+			say(g, io, "Ari comprou aqui um frasco de Água de Alfazema para a avó, no Natal. Disse que é o cheiro de que mais gosta no mundo. Eu só estou a dizer.");
+			break;
+		case TP_PRIOR_PASSA:
+			if (FL(g, F_SINO)) {
+				say(g, io, "Graças a ti, já nada. Vai à festa, filh{o|a|e}, e porta-te mais ou menos bem.");
+			} else {
+				g.flags |= F_SINO_PEDIDO;
+				say(g, io, "Ai, filh{o|a|e}, uma desgraça! O sacristão bebeu medronho a mais e está a dormir atrás do altar. Se " +
+					"o sino não tocar às onze, a festa não começa a sério e a aldeia culpa-me a mim. Toca-me tu o sino, " +
+					"por caridade, e dou-te cinco euros. E uma absolvição antecipada, que pela tua cara vais precisar.");
+			}
+			break;
+		case TP_PRIOR_CONFESSAR:
+			say(g, io, "Confessar o quê? Pensamentos com Ari? Ó filh{o|a|e}, nessa fila está meia freguesia. Três avé-marias e um banho frio.");
+			break;
+		case TP_PRIOR_ARI:
+			say(g, io, "Ari vem à missa todos os domingos. Desde que Ari começou a vir, a igreja enche. Não sei se é da fé.");
+			break;
+		case TP_CABRA_OLA:
+			sound(io, SND.CABRA);
+			say(g, io, FL(g, F_CABRA) ? "A Jacinta nem levanta os olhos do cartaz." : "Mééé. A Jacinta não está para conversas.");
+			break;
+		case TP_CABRA_FESTAS:
+			say(g, io, FL(g, F_CABRA) ? "A Jacinta deixa-te fazer-lhe festas. Cheira a papel e a felicidade."
+				: "A Jacinta mostra-te os dentes. Melhor não.");
+			break;
+		case TP_GLORIA_MEDRONHO:
+			if (FL(g, F_MEDRONHO)) {
+				say(g, io, "Já tens a tua garrafa, malandr{o|a|e}. Bebe com cabeça, ou melhor, dá-a a quem a mereça.");
+			} else {
+				g.flags |= F_GLORIA_PEDIU;
+				say(g, io, "O meu medronho não se vende, troca-se. E agora só o troco por uma coisa: a minha dentadura. Perdi-a " +
+					"ontem à noite na ribeira, no meu banho ao luar. Sim, ao luar, e nuinha como vim ao mundo, que eu " +
+					"ainda tenho muito para mostrar. Traz-ma e a garrafa é tua.");
+			}
+			break;
+		case TP_GLORIA_ELOGIO:
+			say(g, io, "Ai, que atrevid{o|a|e}! Se eu tivesse menos cinquenta anos, levava-te para trás do alambique e ensinava-te a destilar outra coisa. Assim, contento-me com o elogio.");
+			break;
+		case TP_GLORIA_ARI:
+			say(g, io, "Fui eu que segurei Ari no baptizado. Já nessa altura chorava menos do que os que agora suspiram por Ari. E tem bom gosto: só bebe o meu medronho.");
+			break;
+		case TP_ARI_APRESENTAR:
+			g.flags |= F_ARI;
+			say(g, io, "Ari olha-te de cima a baixo, devagar. Gente nova. Gosto. Chamas-te {N}? Bom nome para se gritar no meio de uma festa.");
+			break;
+		case TP_ARI_PIROPO: {
+			const P = [
+				"Dizes: se a beleza pagasse imposto, as Finanças vinham buscar-te a casa. Ari ri-se: esse é velho. Mas ao menos não falaste do tempo.",
+				"Dizes: o teu pai era pasteleiro? É que és um doce. Ari revira os olhos com tanta força que quase se ouve.",
+				"Dizes: não sou daqui, mas posso ficar. Ari sorri, pela primeira vez a sério. Veremos.",
+			];
+			say(g, io, P[g.moves % 3]);
+			break;
+		}
+		case TP_ARI_GOSTOS:
+			say(g, io, "Ari encolhe os ombros. Gosto de música com alma, de quem cheire a casa de avó, e de medronho a sério. O resto vem por arrasto.");
+			break;
+		case TP_ARI_DANCAR:
+			return dance(g, io);
+		case TP_BANDA_PEDIR:
+			say(g, io, FL(g, F_BANDA) ? "Já estamos a tocar, não ouves? Vai mas é dançar!"
+				: "O vocalista esfrega o polegar no indicador. Pedidos, só com gorjeta, amig{o|a|e}. A arte não vive do ar.");
+			break;
+		case TP_BANDA_ELOGIO:
+			say(g, io, "Obrigado! Somos os melhores do distrito. Também somos os únicos, mas isso não interessa.");
+			break;
+		}
+		return RES.OK;
+	}
+
+	function feedGoat(g, io) {
+		TAKE(g, I_CARTAZ);
+		g.flags |= F_CABRA;
+		sound(io, SND.CABRA);
+		say(g, io, "Estendes o cartaz à Jacinta. Ela cheira-o, pensa, e come-o com um prazer quase indecente. Agora só tem olhos para o papel. A figueira e a cana de pesca estão livres.");
+		award(g, io, P_CABRA, 10);
+		return RES.OK;
+	}
+
+	function use(g, io, item, target) {
+		const t = target >= O_THING && target < O_ITEM ? target - O_THING : -1;
+		const self = target === O_SELF;
+		switch (item) {
+		case I_TELEMOVEL:
+			say(g, io, "Sem rede. Nem uma barrinha. Em Vale de Cegonhas, quem quer falar com alguém vai a casa dele.");
+			return RES.OK;
+		case I_CARTAZ:
+			if (t === T_CABRA) return feedGoat(g, io);
+			break;
+		case I_MOEDA:
+			if (t === T_JUKEBOX) {
+				TAKE(g, I_MOEDA);
+				g.flags |= F_DANCA;
+				sound(io, SND.JUKEBOX);
+				say(g, io, "A moeda cai, a jukebox estremece e arranca o vira. A Dona Odete salta do banco como se tivesse " +
+					"vinte anos, agarra-te pela cintura, e roda, roda, pé para a frente, pé para trás. Mexe essas ancas, " +
+					"que o vira é como o amor: no fim ficas tont{o|a|e} e sem fôlego! Quando a música acaba, sabes " +
+					"dançar o vira. E a Dona Odete sabe mais sobre o teu corpo do que o teu médico.");
+				award(g, io, P_DANCA, 10);
+				return RES.OK;
+			}
+			if (t === T_FONTE) {
+				TAKE(g, I_MOEDA);
+				g.flags &= ~F_MOEDA;
+				say(g, io, "Atiras a moeda à fonte e pedes um desejo. Ficas sem moeda. A fonte fica com mais um desejo para não cumprir.");
+				return RES.OK;
+			}
+			break;
+		case I_CANA:
+			if (t === T_BRILHO || t === T_AGUA) {
+				if (FL(g, F_DENTADURA)) {
+					say(g, io, "Pescas um bocado. Nada morde. Os peixes da ribeira são mais espertos do que parecem.");
+					return RES.OK;
+				}
+				g.flags |= F_DENTADURA;
+				GIVE(g, I_DENTADURA);
+				sound(io, SND.AGUA);
+				say(g, io, "Estendes a cana e pescas com paciência. À terceira tentativa, o anzol prende a dentadura pelo dente de ouro. Sai da água a sorrir-te. É a coisa mais assustadora que viste hoje.");
+				award(g, io, P_DENTADURA, 10);
+				return RES.OK;
+			}
+			break;
+		case I_COLONIA:
+			if (self || t === T_ESPELHO) {
+				g.flags |= F_PERFUME;
+				say(g, io, "Borrifas-te com Água de Alfazema. Muito. Talvez demasiado. Cheiras a avó em dia de casamento, que, segundo dizem, é exactamente o que Ari gosta.");
+				award(g, io, P_PERFUME, 5);
+				return RES.OK;
+			}
+			break;
+		case I_MEDRONHO:
+			if (self) return drink(g, io);
+			break;
+		case I_FIGOS:
+			if (self) {
+				say(g, io, "Comes um figo. Está divinal. Mas a Dona Albertina queria-os, por isso paras ao primeiro.");
+				return RES.OK;
+			}
+			break;
+		case I_NOTA:
+			if (t === T_JUKEBOX) {
+				say(g, io, "A jukebox só aceita moedas de dois euros.");
+				return RES.OK;
+			}
+			break;
+		case I_DENTADURA:
+			if (self) {
+				say(g, io, "Experimentas a dentadura. Não te serve, e agora sabes a que sabe a boca da Ti Glória. Tira-a depressa.");
+				return RES.OK;
+			}
+			break;
+		}
+		nothing(g, io);
+		return RES.OK;
+	}
+
+	function give(g, io, item, who) {
+		const t = who - O_THING;
+		if (t < 0 || t >= T_COUNT) return RES.OK;
+		if (t === T_CABRA) {
+			if (item === I_CARTAZ) return feedGoat(g, io);
+			if (item === I_FIGOS) {
+				say(g, io, "A Jacinta cheira os figos e desvia a cara. Prefere papel. Cabras.");
+				return RES.OK;
+			}
+			say(g, io, "A Jacinta cheira e despreza.");
+			return RES.OK;
+		}
+		if (item === I_FIGOS && t === T_ALBERTINA) {
+			TAKE(g, I_FIGOS);
+			GIVE(g, I_COLONIA);
+			g.flags |= F_COLONIA;
+			say(g, io, "A Dona Albertina agarra nos figos como quem agarra num bebé. Ai, os figos do forreta! Toma lá a Água de Alfazema, e usa-a bem, que ela faz milagres.");
+			award(g, io, P_COLONIA, 5);
+			return RES.OK;
+		}
+		if (item === I_DENTADURA && t === T_GLORIA) {
+			TAKE(g, I_DENTADURA);
+			GIVE(g, I_MEDRONHO);
+			g.flags |= F_MEDRONHO;
+			say(g, io, "A Ti Glória põe a dentadura com um estalido e sorri-te com o dente de ouro a brilhar. Agora sim, já posso morder outra vez. Dá-te uma garrafa de medronho e uma palmada no rabo, por esta ordem.");
+			award(g, io, P_MEDRONHO, 10);
+			return RES.OK;
+		}
+		if (item === I_MEDRONHO && t === T_ARI) {
+			TAKE(g, I_MEDRONHO);
+			g.flags |= F_ARI_MEDRONHO;
+			sound(io, SND.BEIJO);
+			say(g, io, "Ari pega na garrafa, lê o rótulo escrito à mão e solta uma gargalhada. Medronho da Ti Glória! Andaste a trabalhar. Bebe um gole directo da garrafa e passa-ta. Tu finges que bebes. Ari finge que não reparou.");
+			g.score += 10;
+			sound(io, SND.PONTOS);
+			say(g, io, "Mais 10 pontos.");
+			return RES.OK;
+		}
+		if (item === I_NOTA && t === T_BANDA) {
+			TAKE(g, I_NOTA);
+			g.flags |= F_BANDA;
+			sound(io, SND.VIRA);
+			say(g, io, "O vocalista guarda a nota no bolso da camisa, pisca o olho ao acordeão e grita: este vai para os apaixonados! A banda arranca o vira. Ari endireita-se e olha para a pista.");
+			award(g, io, P_BANDA, 10);
+			return RES.OK;
+		}
+		if (item === I_NOTA && t === T_BICAS) {
+			say(g, io, "O Bicas empurra-te a nota de volta. Guarda isso para coisas mais importantes, que eu bem vejo para quem andas a olhar.");
+			return RES.OK;
+		}
+		if (item === I_MOEDA && (t === T_BICAS || t === T_ODETE)) {
+			say(g, io, "Põe antes essa moeda na jukebox, que é mais útil. Número sete.");
+			return RES.OK;
+		}
+		if (item === I_DENTADURA) {
+			say(g, io, "Recua um passo. Isso não é meu, e espero bem que também não seja teu.");
+			return RES.OK;
+		}
+		if (item === I_MEDRONHO) {
+			say(g, io, "Isso é medronho da Ti Glória? Guarda-o para alguém especial. Toda a gente sabe para quem.");
+			return RES.OK;
+		}
+		if (item === I_COLONIA) {
+			say(g, io, "Isso é para usares tu, e não para ofereceres. Olha que se nota.");
+			return RES.OK;
+		}
+		say(g, io, "Não, obrigado. Fica com isso.");
+		return RES.OK;
+	}
+
+	function attempt(g, io, a) {
+		switch (a) {
+		case A_DESEJO:
+			if (HAS(g, I_MOEDA)) return use(g, io, I_MOEDA, O_THING + T_FONTE);
+			say(g, io, "Sem moeda, o desejo fica a crédito. A fonte não faz fiado.");
+			return RES.OK;
+		case A_BEBIDA:
+			return talk(g, io, TP_BICAS_BEBIDA);
+		case A_ESPELHO:
+			lookThing(g, io, T_ESPELHO);
+			return RES.OK;
+		case A_AUTOCLISMO:
+			say(g, io, "O autoclismo ruge como um leão e molha-te os sapatos. Ninguém sai daqui com dignidade.");
+			return RES.OK;
+		case A_SINO:
+			if (FL(g, F_SINO)) {
+				say(g, io, "Já tocaste. Mais uma vez e a aldeia pensa que é incêndio.");
+			} else if (!FL(g, F_SINO_PEDIDO)) {
+				say(g, io, "O Prior dá um salto. Ainda não! O sino toca quando eu disser, e quem manda aqui sou eu. Mais ou menos.");
+			} else {
+				g.flags |= F_SINO;
+				GIVE(g, I_NOTA);
+				sound(io, SND.SINO);
+				say(g, io, "Puxas a corda com toda a força. O sino toca onze vezes e lá fora a aldeia inteira grita de alegria. O Prior abraça-te, dá-te uma nota de cinco euros e diz: vai em paz, e não peques muito. Ou peca, mas com moderação.");
+				award(g, io, P_SINO, 10);
+			}
+			return RES.OK;
+		case A_ESMOLAS:
+			return lose(g, io, "Metes os dedos na ranhura. Ficam presos. O Prior olha para ti, olha para o céu, e chama a GNR. " +
+				"Passas a noite da festa no posto, a explicar a um cabo de bigode que só querias dançar com Ari. " +
+				"Ele não acredita. Ninguém acredita.");
+		case A_MERGULHAR:
+			sound(io, SND.AGUA);
+			return lose(g, io, "Despes-te, que ninguém está a ver (a Ti Glória está), e mergulhas. A água está tão fria que o teu " +
+				"coração pára de pura indignação. Acordas no hospital de Bragança dois dias depois, com uma enfermeira " +
+				"a perguntar se és {o|a|e} da ribeira. És. A festa acabou.");
+		case A_PROVAR:
+			say(g, io, "A Ti Glória dá-te com a colher de pau na mão. Quieto, que isso ainda não está pronto! Queres ficar ceg{o|a|e} antes de ver Ari a dançar?");
+			return RES.OK;
+		case A_DANCAR:
+			return dance(g, io);
+		case A_FARTURA:
+			say(g, io, "Uma fartura custa dois euros, e o teu dinheiro tem destinos mais nobres esta noite.");
+			return RES.OK;
+		case A_BEBER:
+			return drink(g, io);
+		}
+		return RES.OK;
+	}
+
+	function act(g, v, a, b, io) {
+		g.moves++;
+		switch (v) {
+		case V.OLHAR:
+		case V.MOCHILA:
+			if (a === O_VOLTA) look(g, io);
+			else if (a >= O_ITEM && a < O_TOPIC) say(g, io, ITEM_DESC[a - O_ITEM]);
+			else if (a >= O_THING && a < O_ITEM) lookThing(g, io, a - O_THING);
+			return RES.OK;
+		case V.FALAR:
+			if (b >= O_TOPIC && b < O_ACTION) return talk(g, io, b - O_TOPIC);
+			return RES.OK;
+		case V.APANHAR:
+			if (a >= O_THING && a < O_ITEM) return take(g, io, a - O_THING);
+			return RES.OK;
+		case V.USAR:
+			if (a >= O_ITEM && a < O_TOPIC) return use(g, io, a - O_ITEM, b);
+			return RES.OK;
+		case V.DAR:
+			if (a >= O_ITEM && a < O_TOPIC) return give(g, io, a - O_ITEM, b);
+			return RES.OK;
+		case V.IR:
+			if (a >= 0 && a < R_COUNT) {
+				g.room = a;
+				sound(io, a === R_CAFE || a === R_WC || a === R_MERCEARIA || a === R_IGREJA ? SND.PORTA : SND.PASSOS);
+				look(g, io);
+				return RES.MUDOU_SALA;
+			}
+			return RES.OK;
+		case V.TENTAR:
+			if (a >= O_ACTION) return attempt(g, io, a - O_ACTION);
+			return RES.OK;
+		}
+		return RES.OK;
+	}
+
+	const api = {
+		V, SND, RES, VERB_NAME, ROOM_NAME,
+		newGame, valid, intro, look, score, options, options2, act, playerName,
+		sceneVariant, describeScene, sceneText,
+		roomName: (g) => ROOM_NAME[g.room],
+	};
+	if (typeof module !== "undefined" && module.exports) module.exports = api;
+	else root.Aventura = api;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>
+window.SCENES=[["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAADUklEQVR42u2cMWsUQRSA52SrICkOPCyuUAgSCOQH2BgsIljYXSvYJq2lRQqrYJtrBdvrLARTSNLkBwiCBEGLFMGDFClSWywey+7t7OzM2923s99XZfc2b4eZj7dvZ+ZudH+yZ8CB3z8Wj3dmtFM5I4SGmLhHF/T6oaEkCBkaoBEStZmjyDBLQ6maWH9tffPzIHs43p5rydAIDSEqh2jdUg39IEP2ZNnfuSsjrvnAYnPlp12+FC7/U2bqymb7leTp4djs4bTqWY7lcsmQg+ppuzQB2yW2p3AYVHque2XSpsoeTpOkwXQ+bWevH1wScHoxqRp6v1IYscTMz0SVoYtVxNrSIuJ6g/mZeIQuU3PteermgTDenju+7bkvr7A5CXpZLJU1qYPNSemmgrcHL1dnPsy/II2FyXT379V3M9TJu1qr34mJopSMb1f7ZLprOYzJb3vhUXcvR2Ki2IAWjc05cR0v67vfqbUiu+0Spgs6z/qOEkfvt5/BvRe6Nc/E75JrebjHA8nfRvM3VlZ9/frVdHXy0+ergfR7cxK7E3c/J3oGMuK8osHjgeTvRO1A9r3fNUi8uDudbeyL9PP5+PrZzcPA9ogEsfdwUyVH5XAWS44Inpt6MvHi7jR7WKm1pZ/Px9fZM35Ghgdx7NukpyOqKn+rqiiKNjumahcR/bJs3SAh/ZnEMaLt+61N4jKVcx+5a20JlQo629iv7OeiysUgimY5QgY1sOToqj7R6XGlgnXLD79QuX622CxSDokJLTKobQod6LdmiWv556KRSCjB9jQotOy4dii0o9/6Pfa2R1DEYijB9jQidEPjqkfo/uKtTlEjkVAiBGqd9PpRO3DSsd/avPT791+3T5oIJRJEUmg8BhPBSiEeQwxC4zEYfsYAYOg/YwBt8vX9n+zhi3ePug0l2B4yNFByACA0ADV022RXKFuGBVGEBk8E37pEQjX3FkjJAdTQAJQc+rk4+5Y9fLr3XGdMQGinN7OtTfmXtiZiAiUHkKGhn4hsIxYMJdgeMjRQcgDEVHJ0uHJmul69uzi7FG9GEzHBndHR0TG9AJQcAAgNgNAACA2GhZU1HB6+8Yt7cvIxpFncl/v63ZcMDYZpOwBqaACEBkBoQGgAhAbQxj8QP5CbiCSspwAAAABJRU5ErkJggg==", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAADdUlEQVR42u2cPWgUQRSA52SroCkOPCyuMBgkELjC0sZgcYKFhXCtIFglYGVpkcJKbHOVINgeWFgIppCkSWkhCBICWqQ4PEihkNpicVn27mZnd97evp39vup+Nm9nZ757+2Z2SOdqb8eAAz+/Tza2R7RTOR2EhpC4Qhc0+qahJAgZGqASIrWZY552loZSNbH+2vrix276bXdrrCVDIzT4qOyj9Ypq6Osp0h8ue505MuCaDyw2535b56Rw9p9lpiY2248kT7fH5hJOq17lmM1mDDmoXraLE7BdYnsKh1al56JHRqtUuYTTJGkwtS/b2esHlwQcH0yqhsY/KQxYYtZngsrQ81XEwtIi4HqD9ZlwhF6m5sLPqZtbQndr7Djbc3+8wuYkaGSxtKxJNWxOijcVvNh9mHzyZvwJaSz0+oPf599MWxfvCj39jkwQpWR4u9p7/YHlbUh+2wuPons5IhPEBrRgbM6I63hY0/2OrRXZbRexXFB71neUOHi/yxmsVOi/H6Yl/ura4xsN+tlkfiH+Hrckf6sWeuEo9voDY6bB9/XG9qg6ifF7pULXMpCNq4zxW7vQbfZYw7VPLg9Ha0MRv4+703sXvgWeSBB7D0eoHORVTy4P0y9ytbb4fdydJjoaY8oZ6R/EsW8jbSP69Vn+MXfeZk9X731T2683sblQqraL6JNliwbx6c8ojBFdfV2o8xY0r3LmK3etLaFiQUdrw9x+nld5PoiiGrqKQU2yr06/NZdSFgWLpmrXUP2hpZ8tNvvfOiSFblx97Om3/ut18c8xVfuESjpKsD0VCh3MPM/R76ZcbyF77KlRJJRgeyoResXjWmhS2PIFmXLqLEyNIqFELsdT60jbSMvKGjbx2G+un5b787M/t6sIJRJEUuiWP9UDE8aTQiUeW0oOkjfkC60tH2MtGP7hOUCDN/hDLp9f/Uq/ffDyZr2hBNtDhgZKDgBKDh9uPR8yGEANXZgnj/p1nfr9x3OEQ2gog+CsSyRUdbNAamhgUghAyaGfk6Mv6bd3d+7rjAkI7TQz21yXn7RVERMoOYAMDc1EZBuxYCjB9pChgZIDIKSSo8YnZ6bup3cnR6fizagiJrjT2d9/TS8AJQcAQgMgNABCg+HBygL29p6Wi3tw8M6nWZyX85Y7LxkaDMt2ANTQAAgNgNCA0AAIDaCNf6POoRTswiF6AAAAAElFTkSuQmCC"], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAADwElEQVR42u2dP2gUQRTG3122uEKbQySVeiC4JrUkHIiHiIpYCQEbLYQ0h1hdKZLCSlKJpBEstBEEqxQqEk6E4GEpJicIUasQJI0W1wgWi+vm9vZ29s+bNzvzfZU3O7tvd/a33715szlrh452CFLQzucXrfml3Lv/erl7+Nqs+edZddVBqqKqQonLNAPoyn9pGHIQc+QBC2615xrRf2xujYwyY8scHUDrQDneqI51WTmx+bn1/rAb/dj013IcpIZJoTaU4yrRrSutMZSLYF13M3FkRVmR5qydHaQ5dSscWt6V4dY5eFX3aeTQ8igzTRndFBxaHmVn3TpTOqFo0nBos1CGWxPKdjahDKwBtIUoA2sAbSHKwBqTQgtRtnvKiLKdJD2Cazqyq9YGLpsnnVIdS32Q4OOkYr0T+ySdkmfH6Jj55s2RL2eTNv089R7PSciroe9yvGvu6vHp+L6t+aVM0SE9d1md6Ti4TX/tU/uezKRw7CLP7c8KDnFZ0eOun/UhLNGhTfj+0XmXc8fyOJ7XoJHpgqOcsUZ3/G+ZpO5ywVge31cP0wUHnElFB8p841xKLI87iyodLNnoQJljnEuM5emZDYT76rnm0qODY45x5ojlaZ7Y5niUZaMDZY5x5ouVUuVgrYWlgiUb3aglIdYZqs5x5o6VCLS2su5EsGSjuwO0znHWEyvFoVlfzUl9yUY2ujsOrXOcuWPhl5Mgwk+BQRDhBX9X9PDGGfXOd559xIjBoSEIDu28fu/1J7a/2aOLnctwaAiy0aFf3/8Wb7x094SeC5CN7o50jnORWEg5nE42/mcd/VdENiQeSDkgQpUDglDlgOQUvuDw9cnV+Nabq2/h0FD1NJFmInrauwCgIcjSlEO2RoYKnX3jXCQWHNohnby1PrEdOTQEocohrR/HbxPRse+PyOGfUbXJjOHQEGFhBYIANARJ5dC97pUpmzf7G3yxp4cWj26UCp4t60hmOnPue1pbWXngyLP7fGeOiK63thz0LXWM2p3zSDmgCtA8Rmr8Y9Ai6OUAGoKcqUMHCUZquwUZyJ8Pqf9pg/+vm39wLz92ED/1gDOLXQAtDLHiLlam14ORT0QLjaFK54XGcDDyByNfsT9SDkaUc9BMRNvLveIHgQA0I8pRRlN1+vFqWc9G1e05NOlwR+TQRijOqN2altT2Nw50iFQwZha74x+T9gLQZmp7ueca6/mKypUuRVce6GAmp5IkKNLs5sqLNbJqpbBg7guUCXVoA906E9yAGEBXD26IULaDIAANQcL6C1oQxMLckIcXAAAAAElFTkSuQmCC"], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAAC2klEQVR42u2dLUzDQBiGbwOx4EfAkEo0CWESBcgZ1DIUCghqAhJQkIBAEUDNERQGCQSBHCGZnlxICIR6giFBFEbpWLOf69133fME0XbdD9vTt1/bu2tmYX5JAaSFLF8BIDSAUEZjHnsqvLWmp2rjrJPQOkBCAyA0DLPQ4X1l+yzr6FoHSGgAhAaEBkBoAIQGQGgAhAaEBkBoACWtcRKklYPX5uAvsj3hIfSgNA7rv9NK0TvBisrhl5KmddZRmwNu769x1IrNib7mIGRcCbkYd8lp6+bJyems6zaT0xJyVE5OZ3aXPCd+kvWNjU4PnZ6coGwMxWbOzBtdeR9drvnwMa3rTedyDc5ywDcz1Z6fUl9VnIcGifHch83xzzK2K0iD0J3qCuoNY9ms5bkIDbJsFu60GzX05vljPp/fu678+6jv+8flWTQ17OJMVWI9TUKDoi2HBXzfj49wQhpIaEBoGwW0xtWAkkMEpeVya/ri8jwyyw8JbiR0kLuR+rh9NlhCSAM1NCA0AELrqjc6YbHqGCmshf+wioNCh2k3eKSw9lk745vRy81+M5hY3PGcTOie4tlWSHfKY8k5ret6tcnr3i2bI9PU0CZsHganxbaKllty9Hcp2+QF8M/ambv9aOqr/bdSktzGf1RjZxhjRD6zxX9h3UgvI9XW0cii01ZsXtzxuqyhOSgcaoT3p4o4rTgPnTQrR3c9LQfFhRUAzkMrY+NdPFf+qUMPpA79RkIDOJXQSRw+KwZw+RlMqPuxV4wxOb0Vnn1pHJbmjsJLLh4qpeLYnyVX75HzIWKPJklooOSArgdVkTD2CkIDIDTxTEgjNABCAyC0pXojOG1H1YHQDDYOCC1SUEIaoUGZv02EW++lXL/HiutlNPdYUUbusUJCJ+6H9WLDzBYlpNUKQlN4pMdmRXtop3+8Xj92QvsKUV8ICc2mmKrNm4QeRqe1RLXMPRVCE9UWSK5byRf6KTW3mYa8DQAAAABJRU5ErkJggg=="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAACnUlEQVR42u2dsW7CMBRFH1V+IUhdKrHyA0zZWTpWYqVr1qgzM2LNWlYkxi7dM/EDrEgsSOUnOrAgCk6gTmw/n7O1PAohNy/X9q3pzWZzAdBCIiJ5PjUXleWSGmqCqHnimgZNIGhA0AAIGqCjQeHDlOXS8GOTp7RUUzt0ADo0gPYOfWK1G179fbUYZcWm4+OZDLacVDp0K2TFplqM+IhBj+U4aToSWe+zDD1psBy1mnZlP7zS9KvIfvVpfnrzmpeqQrtX6f0/y3HLQzux1DF46Nc60Vvka/IeUZajyfzahf3opk/n+VRxnqG2Pdt6rX2WkeXAUushuPbsYB46KzbMfoC2hRU0DdpWCtE0aFv6xlKDtiwHlhoUhpPQNGhL26Fp0BYf1Wep0zRFYaIsyxF58ONc07PZR219bQ3bTognWY67eFjTurMcTS6J+//mnH05HslydInWLIf140rT1FDJvhyO2zPcy/F4ZFAIgKBpz0CHBgh72o72HDSGSQK7+7EYhoYJpwHE6vySw8sGywF4aPwGIGg4sS4OfAhRDArjac8GTfdlbHj0bfGMXiWULIctQWvNcvR344ef+zP4jmdQ6EWWw3p71r0vx1016+Jw69xZf63Osj2Gd4WHVk5sRiXx4S5fltvJAO0BsxwAFjv0uZXxzUcCHRoAQQNoXVhx+y1YmBCwLGiHkvL2vxsByxEX5LE0B/yj1/RwdU3f7CklXWY5sByt0iQq40+CJewsh1eSuniHanIaeV1NVmw8OXYfshwJbTJ0MCTOZjn+XvFXrwFWCiH4WY7VbtjGHnmAoF2Oe9A0MA8NgKABQUv7X9Adwzd1g8SwUoiUAcsBgKBByHIASHxZDq9WCqkRshwAoed5Et/uUCSc9PmNLu8Yv+etMKct43UwAAAAAElFTkSuQmCC"], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAACH0lEQVR42u3boU5jQRiG4WGpQK/BARKJ2aBIUASJqSEhewOEK4AVm70Cwg1sSDA13AbBIJGAA7G6ZpMVxxw4nekpCeyZmed1Z/jSTNq3P/90ZpbO9jcCauXk8vb86FtJmS8+VJTEqDt08LASS19vTNuPP0+jyR+/XiUnW19jyfHdn/bj4Vb0Na/upuaJNCo0CI1SeNrZKSxD6HppeqFER5RjhtBV25zu8nPMEBp6aIDQGGa/UdIIoaFCAwNmdDPdfFvJw0Ms3Qn3T770TB72fs265/mK7ZV7Kjcs7e3uexdyZ1GhZ3afb/bhc8xoOaCHBobcQ2u/oEIDQ10U1nNj5eTytv0492ZEqGlvpbu6yjQzqlDl9mDlWldxY2Xmxz+zqk1WL2LJ8fPxR9/a6DnPRKx7Qe0/znOh9xOV9tBpm/tnyqP9/Zz5vzvTjEVhvTROxMzINENoTheVKVzoPms+60I9dDlOs7n8XznK4+/N7xDC8vb37iAInbfW0HJkz+5kc6FxEBoY6o2VBP3Dn39rI52MFeOhzTO4sRLcWJnH03p033jt8SLUd2NFy1Gmzc1f0wEQGnAe+mNInF8LjrOp0AChMyjPi4ZBaIDQAKHf3ULoOggNEHqQ5bn52U6RJnS93wEQ+pN43y7J+PnY9kpwwL8kp6FCA9mehwZUaIDQAKEBQoPQAKEBQgOEBqEBQgOEBggNEBqEBggNEBogNDCPf6peWVbRLCMCAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAACUElEQVR42u3bMU8UQRiH8UGvoLYhNEpJSWOoSKgMlbHZBkP8AoTKUiyMpZXhC5iLNtsYvwWhobREGnIW1teYWGxiFu52mSPscrPze7qd++ey2XvuvXduZlaO9zYCcuVofPb54PmQMo98qBgSo9mhVxerTenvG9P65Yd3jcn3H68ly60nTcni/E/9cn+r8T2/nU/dJ9pRoUFoDIXLnZ2BZQidL1Uv1NIRpZghdNY2t3f5KWYIDT00QGgsZ78xpBFCQ4UGlpjR6XTzZiUPF03pmXB88ndkcj/6PfO+z2tsr/6kcsXKi909TyF1FhV6bvd5Yx0+xYyWAxlsTkJ3fC3H9cvXxYFncs9Ca78SahUQ/MuBvCaF+ZxYORqf1S9vPRlxv6yv/QghFJ/W64Pl26sQwtXkZXjotZXZ2VWimVGGKtcHe9a6Mhi9Tgrnfvxzq1q5dtKULCaHXZ/aiLzPltjsAbXu7jNG5fjniUx76Hab4zPDo/79nPvbnWjGpDBfKieazEg0Q2hODyozcKFj5nw9zwuhh+7QaTZb+k6Pv6dfQgiPt9/MDoLQaWsNLUfy7JabC42D0MCynlhpIT7c/6mN9mRTMX7Y+4zPO7ESnFj5z+WzxnXjp79Ogm2oWo5h2Fy92h4AoQH7obuhZf9asJ1NhQYInUB5XjQMQgOEBgh95xZC10FogNBLWZ6rv+0UaULn+x0AoXvibqskxeTQ8kqwwX9ITkOFBpLdDw2o0AChAUIDhAahAUIDhAYIDUIDhAYIDRAaIDQIDRAaIDRAaOA2/gGic2ZXubbeuwAAAABJRU5ErkJggg=="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAACM0lEQVR42u3dMWrcQBjF8XHsI1h9upzAxBgCxkXwJYz7FK7SGhbcuTQ4bQi5xOIiGAIhwSdI516+gsGFYBFaaS2DZpkZ/f7Vzmj4dld6PN58WrQ7dV0HIHluzg6aFxc/HzYse+dMoSQIGgQNpMqeUxCb/f+f2sOnD7+dEw4NEDQIGiBogKCBoMsRcmpojF+j9cGhAQ4dwYwjmWvs+hwa/bFhTMxIrT5BAyLH/OiNB259c+ichBtDoLHrc2hsu9FGxxwaIGgQNEDQAEEDBA2CBoI+NIKOMkGHAh7eE1rP72lPTkin/ubHBYGgpxR3jvVlaICgAYIGCBqwKSyd538/mhe7H88JGiVIuT2cg6xFDhA0srLnV+dnFDl6742FaHfdMCGdgNGr5vKuL4eGyIGsvPnVeV0OZJykCToU/LOh8uJ7VVXDB7+GEMr+Z8rCHfpq+bg+eXn6nn/L0JiDhXPotGHGMnTcn5z3ZtZ4lbnv0LL1JJ349RU5IENjBvbceHOpSZqgQdBAAZvCeLsu+7mp8kZd12OyRLOsqqp2FyjZ69vZU25+rgOHhj40UrXnZvj5+HR16O5+2Rm2Tfpq+Zh4q36o5XdzdtBr0nu3t99Hlh6/8q3Eq5zyW0/+OZs1i8X1n/tfq8n14VCp7K5vb9mdxeKawxVGW8FHxyedYV7f5fnvt6FDu4dfZGhkRq9qN8wTNGwKga2b9Cp7DHkzQaOE7CFyILj1DRA0sHX0ocGhAYIGtsALjxjC/rRIn1AAAAAASUVORK5CYII="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAADP0lEQVR42u2csWsUQRSH584UKcTi4IRACu0O0kgaRRAOCxX7g4AIScoLBEQL/4iIELgrTUCEwPUBGxEEMY3YBNLFQkhxkCJVGsFi4Vjubo9xd4Z97833q5KbvWOX+fa37715O42bt7sOeej8dHR3rSftrFa3r8p98c+HWyanqQHQWlSa3aQoB+jUITYGN0DDsSmyQwJ9edbP/9vqDEEzIMe7F4fOuf2VTciODvQUymAd3JIzmjPVyLR8rAMAvYDmGEzLrDZEjS7yNEtgWjLWzdg0ex7jLzM0r25fiYqVbZx806EE0r7di8NZmzeWvAYA2t96w5p0ajRPBRj/G29MUE6BaRxahzdPIC5NcxCm5zq9KKYBWk2ksb+yWW8uuMDp5TAN0OJojhTvhqJZONMALZSbUExXjL/VqRLQ/gVmlldK1JuDMx2bZgkmjUMnoerxtzSnPz8dRQHax3qnjik6FST/rpATtxStrxnp5ZC/Hu6fEaqOd2tfEg8TcrQ6w1lw534YxKdnv2tmPbx2F5RZY3H0Qwt0ffmdGxWfDxI6lpoaOas3ShPFX0A3jVRjAWiz3XZhDSxqh4behlLKdipnXZqbymmPBmha46tWmkVdEUDDdKUai7RrocrhlPb4S6hYC7wzAVox1jW+By72IQPQbMTBW98oSawT2pcDsXMSQCP2tgNo4AbixIF+03/unNsbHpcYNUy51f2hl8wb297wOKPWGV2jebX+u2j0/c87qT3HGk+6zx52H/sc+v3rF2NH+kvyFf39Udh0fuNBP53ZzI5k6Rs53vpGCKARIikMrp2dreyPweCA6QdoIzRDtjNc5UjkUj+NPhYNvei91Htd95fPioZOrjuU7ZzJQk/em+dqsU9TtnOU7eSr3W7zjHZUOcxoPB5DAEmh3DyPbA8tmeGYCh1SCbQPymEzQqRIjc7bdUWn++315+C/+ejdU9VT2Pt1WTQ0utfCoROieTA4OLo+wtUAWjfNE0veWN6AAEfZDiEcGsVSgoGyBYcOlbrlf4cAGqB1M629oIGsxdAQiawlhSWY5jYgKVRD9uJyHigDtGKs8/jGWFNEhBwIATRCAI2QU9dthxAOjQAaIZ36B1wrrfeTYdr/AAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAAD3ElEQVR42u2cwWsTQRTGX2IPPYiHQISCB70FvEguiiAEDyreAwURWo8pBIoe/CMqQiE52kIRCrkXvIggiCJIL0Jv7UHoIZCDp14EDwtLyGYns7Mzu+/N+75T092EmeQ3337zZnYb12/2CLLQ+e/Jnbt9bq269eqv2xv/fLgR5c/UANBS5MyuKsoBtHaII4MbQIPjqMj2CfTsbDD/stUZA02PHA8vD4lof2MLZAcHegFlYO3dkhOaE9XINH+sm0FpXnnUrdoQGcqFaM6+ZNjgKrXbvZhHohmU5hBMM6ydxUGGxMbvdi/8OzTEf9o3vDwM4esMB2QztD0HCh6qaF4IzUUzdIpyZExn7RkOLcabU4idafbC9FKnr9en3/+6DaBFJo39ja166xsGp6+e6aX2DKA50hwo7/qimQPTKc0L9gygiS03vpgumb85K0tzWaDtF02wvGJjYIHqzc75m+cEMS9swKEVqXz+5ub0w6OfQYC2sd6FcyJb6lM1KmqnObXnvPU1Dw5tZjp7NMRSXxyDhH/erb3SYkjPPiNHqzPOgrv0n14QzL43mvXw2l2QZ41l3p4NNBP2Q1d5zxX/nRsl9/QF3YhnKNXJnhRWli74u75fN2W1p88hbEgFWm668GtgQXdocNsnbS7VoWwn/lfn5qbV7Ppfac8AGnd8eKixhO6RvT0DaDBdtsZSGc029kyocpDYPf4c7jKsYGTalOrg0Fx8ugwQ9VasSzY+RNiAQ+NBHNzzUlF7JqI1wMSHEuZYVxz9HewZDg3DZjqFLToXhEPLuKwrf7ZdUZoBtKTAqufpo25hQwvQbwbPiWhvfOJwlH+Ejfj50A72rALovfFJQm2sFm7wMzcm5NozETWe9J497D22OfXbl8+RnWkvzj369z130/m1BwNZPUr7kra86GdiYQViJ8M4JKwUQlJkuNQAaEijPWss2+3sbCd/jEYHoCcye1YHdEozyI7Snimpcij5sj5OjvIOvei/lNuv++tneYd+XHUEdcFLa7WU7ea9eanMPo2yXbgzs6W6Mp+pelLYbrdxlY8mbKDKQdPpFCTFMReMZ1KYzRKY7am1Z8FAr8zEIFuhPYsE2gZlvzNCKCjNHu2ZiBqdt11B38LX15+8f+ajd09Fk9E/neUdmtxrMW+29xauaaZ5NDo4vjqGWbIahFqA9khzasmb65tgq0aFuIBgcxIUjz3jnkL4XD0N7p/OAjVb0qTQS+qQPgWE4okc5VkEzQA6NqYhAC2eaQwDPRI8KUwwNQdroAygBWM9j2+INUUIkQOCADQEAWgIInG77SAIDg0BaAiSqf9QUQypqOE1QQAAAABJRU5ErkJggg==", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAADS0lEQVR42u2cMWgUQRSG584UQcTi8IRACu1ObCSNIgQOERX7g4AI8coLBEQLO7GPCIFcqQGxulYCARFBEG3EJhCrWAgpDlKkshEsFo7j7vYYd2fY9958f7XJ7Ibd7Lf/vvfm7dTOXWw75KGjg8Hlqx1pZ7XcPS124O/X503ephpAa1FhdpOiHKBTh9gY3AANx6bIDgn0yWFv/MdGqw+aATnePN51zm0vrUN2dKAnUAbr4Jac0ZypQqblYx0A6Dk0x2BaZrUhanQxTrMEpiVjXY9Ns+c+/jJD83L3VFSsbOPk6w4lkPZtHu9O27yx5DUA0P7WG9akU6N5IsD433hjhHIKTOPQOrx5BHFhmoMwPdPpRTEN0Goije2l9WpzwTlOL4dpgBZHc6R4NxTNwpkGaKHchGK6ZPytTqWA9i8wM71SoN4cnOnYNEswaRw6CZWPv6U5/dHBIArQPtY7sU/eqSD5T4WcuCVvfs1IL4f8+XD/jFB1vFv5lHiYkKPR6k+DO/OXQXx6+lgz8+GVu6DMGoujH1qg68vv3Cj5fpDQsVTXyFm1UZoo/gK6aaQaC0Cb7bYLa2BROzT0NpRStlN516W5qZz2aICmNb5spVnUFQE0TJeqsUi7FqocTmmPv4SKtcAnE6AVY13hd+BiXzIAzUIcfPWNksQ6oXU5ECsnATRibTuABm4gThzop737zrmt/l6BUcOUW10fesG8sW319zJqndE5mscrv/JGX32/lNp7rHanfe9m+5bPrl8+fTS2p78kX9Hfr7lN52du9NK5m9meTH0jx1ffCAE0QiSFwbWx8Sjb2Nl5w+0HaCM0Q7YzXOVI5FLfDd7mDT3oPNR7XdcXD/OGvv1pUbZzJgs94948U/N9mrKdo2wnX81mk3e0o8phRsPhEAJICuXmeWR7aMEMx8UqdBd+rmYbz29PDr340IUPgBaBcvlDkFLVWs9WFJ3u5yf7Yf/gyKGndeX9WRX/k86Pk7yhwbUGSWFCNBNkE3JYoHn15d1sY21xDQJwaIRwaBRNCQbKRpLCIFHHKN5AhBwVqzyL0AzQ1phGAK2eaR4DkkI1ZM8PrEEZoBVjPY5v8FkYRMiBEEAjBNAIOY3ddgjh0AigEdKpfyKFrdeKvghPAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAAD70lEQVR42u2cP2gTURzHf4kORcQhGKHgULeIi2RRhEIQUXEPFESoHVMIFB3cxL0iFJpRC8UpqxQEEaEgiiBdhDrZQegQyODkIjgcHEcu9/Lu/bn7/d77fqe07xLeJZ/3ve/7vXfXOH+pR5CGfv0YX7nW59aryxt/zN74+/WFIH+mBoCWImN2o6IcQMcOcWBwA2hwHBTZLoGeHg+yf7Y6I6DpkOPh6R4R7Syvg2zvQM+gDKydW3JCc6IameaPddMrzQtbzaoNgaFciub8nww7XKW2uidZJJpeafbBNMPaWRhkSOz8VvfEvUND/Kd9w9M9H77OcEA2fduzp+ARFc0zoblshk5RDozpvD3DocV4cwqxMc1OmJ7r9PX69KvvKwBaZNLYWV6vt76hcPrqmZ5rzwCaI82e8q4rmjkwndI8Y88Amthy44ppy/zNWXmabYHWXzTB8oqOgXmqNxvnb54TxKKwAYeOSPb5m5vTD/e/eQFax3pnjglsqS+qUVE7zak9F62vOXBoNdP5Vh9LfWEMEv55t/ZKiyI9u4wcrc4oD+7cfzpBMP/eYNbDa3dBnjWWrD0raCbsh67yniv+Ozcs9/R53YinKNXJnhRWli74u75bN2W1p88gbEgFWm66cGtgXndocNsnrS7VoWwn/lfn5qbV7PpfaM8AGnd8OKix+D4jfXsG0GDatsZSGc069kyocpDYPf4c7jKsYGTqlOrg0Fx82gaIeivWlp33ETbg0HgQB/e8VNaeiegsYOJDCXOsK47+BvYMh4ZhM53Clp0LwqFlXNYjf7ZdWZoBtKTAGs/TR83CRixAPx08IKLt0YFBK/8IG/DzoQ3sOQqgt0cHCbWhWrjCz8yYkGvPRNS427t/q3db59DPnz4GdqS+OJ/Rvy+Fm87P3BzIOqP0XNKel/1MLKxA7KQYh4SVQkiKFJcaAA3FaM8xlu02Nx8nL3Z334CewOw5OqBTmkF2kPZMSZUjki/r7Xi/qOlh/5Hc87qxdFzU9PVvR9ApOOltLGW7rDfPldqnUbbzd2S+VGfzmVFPCtvtNq7ywYQNVDloMpmApDDmguFMCvNZArO9aO1ZMNALM7Em2Rd/riYvnt+ZbXrxYQOoybJnkUDroGz/Fqgymh3aMxE1Os+6gr6Fwyfv3X5g6tB5XX13TsR30j+aFjWNr7eYd9t5D5sx04yQzXAQxhI5HNK8+vJe8mJtaQ1s1SgfFxBsToLCsWfcUwifq6fD/aOpp25LmhQ6SR1p3oCClKTIYc8iaAbQoTENAWjxTGMYxCPBk8IEU3WwBsoAWjDWWXydr8JAiBwQBKAhCEBDEEncbQdBcGgIQEOQTP0HoggNIrd6FqwAAAAASUVORK5CYII="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAAB4UlEQVR42u3coU7DUBQG4JY0CEIQCJIlM7gmBAQagSC8AZpkEodDIXgBHJIXmEURJE8AWTI3Q4JDTCBQSBagTenK2t37fY5unJT27+H0Upaubx0mVDAZDbd3Tuxnx6UCTUgyh6AVb+Oz2S8385u2mnFgHV2HbjnK88eaWSsOQUfSXPTqZDRsarY2Q7O4NOvTkXboSDoNOnQI7VmTNkODQCPQINAg0CGqfp/njlCgoTTQ/cG0P5jOv52/tt5lb8/lSaiSkzmzpEN3KNOdTXMH/5hVtEuZB3ZbyXQjT9stTAfPV9EuZWEcnaW7SComOPKLf5lGjnl+i/383lDPujQ3E+iX241Gtv/TqVrMafYUVA3lSaiSkxpZmpXmF/tOA0YOEGgQaBBoBBoEGgQaBBoEmiS6z7Z7vSp8sXeZJMkvb/jrdmJTnoQqOambJR0aIwcINHT686E/nu+/bVntNVbqq+bucXjVxg8HRW/YO18L4yctKVgjJ9X3Lc1P71zWGDlAoEGgQaCJVBbbCkO71Z6u36sUz48eHbd61axyYOQAgQaBBoEmif5ZDqsTqoVRzSoHRg4QaBBoEGgS/7HiLlu1IKpZ5cDIAQINAg0CTWKVw122akFUs8qBkQMEGgQaBJqIfQJRtwij7goxTAAAAABJRU5ErkJggg==", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAACN0lEQVR42u3cMWsUQRTA8Tk5UohYiAQCaay8IElhkyYBC9FPYB0I2NgJKWy0SB1IZyP4BdLaGNLFJq0SjFWaQJpgkcLCytIjcZfJ7no7O/P7dze799jb+e+7N+92b3Rn/klABKfHew8evXCciTMiNHJi7BT0ws+TV9Mv703e95WMM8voMnTPKrfXGtPccgoSsblq6+nxXle1tRoas7NZni40QxeSaSBD55CeJWk1NEBoEBogNEDoHIlf51kREhqoFXpx83Jx87L9OG6aeoeenutNiPGkpUsydEJOJ2tzgj9mVR3S2A27vTjdyd12MyPB+ao6pHEeZ2dwF0mkwYVf/EMqOdp8i11/b66zzuZuhD77eLeT8f80VbOZZndBNaDehBhPGrg0zWjy5rFpgJIDIDRAaIDQIDRAaIDQAKEBQiMU999259uVGxfehRD+scNNx1Ea9SbEeNLUJRkaSg6A0EDS/w/9+9v+lZG5hc5C/Y25/Cy/aCcHa1U7rLy+nccnrQnYwJP4YxtNNj65rKHkAAgNEBogNAplXFqHod9oX3d/xQSfPP3ivDWLpssBJQdAaIDQAKERir+XQ3dCtDyi6XJAyZEe319umUuooUFoIGHU0AjZPrEyuHXx0ee31wfXt450AIqNNtQMfbizWr9DjNZQQydt8/0f6/HGw0OyIYXG3NKHnap9Lh4emlFCD4Maj4Fhlxwx9bEaWoYe0rp49fl+aNHl0E/INZo+NJQcAKEBQgOERsH8ASC3Ixk5nNZZAAAAAElFTkSuQmCC"], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABACAIAAACr/W2wAAADUklEQVR42u2cL3MTQRjGN5mITj8BsrIaAxLBMBURNVUMKHxNJCCgsgZfBYOqqagIGURkMejImH6FTiXimBByub39v+/e/h7RP3fvvne9/vbJe7t7N3r14kQhNBSNuQQIoBECaIQAGiGARvVqwiUw15fna33A+d0RVwmHRgigEQJoRA2NHIts6mmAHibckA3QpWrD7rZVY9sAPRyygRugq7Bt4I6kEctHPSdT3CZZutJCNkDL4tiBUeAG6DJQdqATuAG6AJodoNScCXADdGaUPXHEtgFaKM3+IAI3QMuiOSB/wA3QImgOjl2ogntvnrK6R9VAZ6Q5Hitutj2YZxfqBTo7zQlAMYHb6jrIx5qpb1X5khLbHiKc6UodWog9Z7E9/79dMtM4NIulFI9gYc/Fn4/PQSX3BJ4p5IZ4UEw7lhzPDlbtjb8ej3PlQcgR6L0Ibu8yxDFUnmFYi/zRg2HW0BoKs8SgjF1apjVMwtK8idT4a6g8qHR9v/62/evrszfpHNrWL7viQ+VBA6N575ZYQLtR1W4VKg8aHs2hmJ5E/dzfbhsqDxoqzZu9PrXHJKVH4rWoqZW/zl527X17+ZOJFVX6OgTG7FSaYTt/T20yhMqD5HQemZ2QqW+UQV11hWe9USnQ0qyl8nrjfnZ1P7tSLB+VqeOpWt0W0KU95/k8O+FiOX+ynP+3aTprvnsu0B9TR4alefNVuD37HFfyRwo1tAWpKIgWO97c2qsPAGhfmzH03e0Aww6Q1+rcji684u8B2n9+rskQKk/6/6ghmu2w3oYSyLA9B/9zNnRfZ5MeMyibpfCQ43Pnd0cmJ2MYpopYPuqzBiNGnmS3/BqCH27U4WlPWNeIh0AymlOK/eYkK99dLOcOIx5GrzFw5mmH4FB5VJJl712Yrm7Vw83fnw9P+217h+maR51tCwkHoE0d2oHFNoWh8iSwqC5Mf7/b9Wk1ZQKlwGE7W6q64kPliYq1Ic2ajW2nh2aH+zyHJuMYbOkjQ+VJfJuoAdeQaSRuYsWEsJQxMfTjYt3mtRfZ3gDs2bZJU0DbNhx9OKGw+6dP7w98SH2qXWPz8eKx2gv7eb52bmuFKEAjuUw7wAnQiJc1IgTQCAE0QgCNABohgEYIoBGKqT9UwJyrrS6AfwAAAABJRU5ErkJggg=="], ["data:image/png;base64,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", "data:image/png;base64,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"]];
+</script>
+<script>
+{
+const A = window.Aventura, V = A.V, SND = A.SND, RES = A.RES;
+const $ = (id) => document.getElementById(id);
+const logEl = $("log"), menuEl = $("menu"), titleEl = $("menutitle");
+const KEY = "vale-cegonhas-v1", PREF = "vale-cegonhas-pref";
+let g = null, last = [], stack = [], voice = false, sounds = true;
+
+/* ---------- guardar ---------- */
+const store = {
+	get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+	set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+	del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+const save = () => g && store.set(KEY, g);
+
+/* ---------- som ---------- */
+let ac = null;
+function ctx() {
+	if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+	if (ac.state === "suspended") ac.resume();
+	return ac;
+}
+function tone(f, t0, dur, type = "square", vol = 0.12, f2 = 0) {
+	const c = ctx(); if (!c) return;
+	const o = c.createOscillator(), a = c.createGain(), t = c.currentTime + t0;
+	o.type = type; o.frequency.setValueAtTime(f, t);
+	if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+	a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(0.001, t + dur);
+	o.connect(a).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(t0, dur, freq, vol = 0.25, q = 1) {
+	const c = ctx(); if (!c) return;
+	const b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0);
+	for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+	const s = c.createBufferSource(), f = c.createBiquadFilter(), a = c.createGain(), t = c.currentTime + t0;
+	s.buffer = b; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q;
+	a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(0.001, t + dur);
+	s.connect(f).connect(a).connect(c.destination); s.start(t);
+}
+const VIRA_HZ = [392,494,587,494,392,494,587,659,587,494,440,494,392,0,587,392];
+const VIRA_MS = [240,120,240,120,240,120,240,120,240,120,240,120,360,60,120,480];
+function play(s) {
+	if (!sounds) return;
+	switch (s) {
+	case SND.PONTOS: [659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.14)); break;
+	case SND.MORTE: [392, 330, 262, 196].forEach((f, i) => tone(f, i * 0.22, 0.3, "triangle", 0.18)); break;
+	case SND.VITORIA: [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.5 + i * 0.14, i === 5 ? 0.6 : 0.16)); break;
+	case SND.PASSOS: for (let i = 0; i < 4; i++) noise(i * 0.22, 0.08, 300, 0.4, 2); break;
+	case SND.JUKEBOX: noise(0, 0.05, 2000, 0.3); tone(196, 0.15, 0.5, "sawtooth", 0.06, 392); break;
+	case SND.SINO: for (let i = 0; i < 3; i++) { tone(440, i * 0.9, 1.6, "sine", 0.2); tone(1063, i * 0.9, 0.9, "sine", 0.07); tone(1430, i * 0.9, 0.5, "sine", 0.04); } break;
+	case SND.AGUA: noise(0, 0.9, 900, 0.3, 0.7); [880, 1320, 990].forEach((f, i) => tone(f, 0.2 + i * 0.18, 0.08, "sine", 0.1, f * 1.6)); break;
+	case SND.CABRA: for (let i = 0; i < 6; i++) tone(i % 2 ? 470 : 520, i * 0.07, 0.08, "sawtooth", 0.08); break;
+	case SND.PORTA: tone(140, 0, 0.5, "sawtooth", 0.06, 90); noise(0.5, 0.1, 150, 0.5); break;
+	case SND.BEIJO: tone(1400, 0, 0.07, "sine", 0.15, 2400); break;
+	case SND.VIRA: { let t = 0; VIRA_HZ.forEach((f, i) => { if (f) tone(f, t, VIRA_MS[i] / 1000 * 0.95, "square", 0.08); t += VIRA_MS[i] / 1000; }); break; }
+	}
+}
+
+/* ---------- texto ---------- */
+function speak(text) {
+	if (!voice || !window.speechSynthesis) return;
+	const u = new SpeechSynthesisUtterance(text);
+	u.lang = "pt-PT";
+	const v = speechSynthesis.getVoices().find((x) => x.lang === "pt-PT") || speechSynthesis.getVoices().find((x) => x.lang.startsWith("pt"));
+	if (v) u.voice = v;
+	speechSynthesis.speak(u);
+}
+function begin() {
+	last = [];
+	if (window.speechSynthesis) speechSynthesis.cancel();
+	logEl.querySelectorAll("p.new").forEach((p) => { p.classList.remove("new"); p.classList.add("old"); });
+	if (logEl.lastElementChild && !logEl.lastElementChild.classList.contains("sep")) {
+		const s = document.createElement("p"); s.className = "sep"; s.setAttribute("aria-hidden", "true"); logEl.append(s);
+	}
+	while (logEl.children.length > 80) logEl.firstElementChild.remove();
+}
+function out(text) {
+	last.push(text);
+	const p = document.createElement("p"); p.className = "new"; p.textContent = text;
+	logEl.append(p); logEl.scrollTop = logEl.scrollHeight;
+	speak(text);
+}
+const io = { say: out, sound: play };
+
+/* No telemóvel o menu fica por baixo do texto: depois de cada acção, mostra a cena e o texto novo. */
+function reveal() {
+	if (window.innerWidth >= 900) return;
+	const r = $("stage").getBoundingClientRect();
+	if (r.top < 0 || r.top > window.innerHeight / 2)
+		$("stage").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+function refresh() {
+	if (!g) { $("stage").hidden = true; $("where").textContent = ""; $("score").textContent = ""; return; }
+	const sc = window.SCENES[g.room], v = Math.min(A.sceneVariant(g), sc.length - 1);
+	$("stage").hidden = false;
+	$("scene").src = sc[v];
+	$("scene").alt = A.sceneText(g);
+	$("where").textContent = A.roomName(g) + " ·";
+	$("score").textContent = g.score + " / 100 pontos";
+}
+
+/* ---------- menu ---------- */
+function show(title, items, onBack, focusIdx = 0) {
+	titleEl.textContent = title;
+	menuEl.replaceChildren(...items.map((it) => {
+		const li = document.createElement("li"), b = document.createElement("button");
+		b.type = "button"; b.textContent = it.name; b.addEventListener("click", it.run);
+		li.append(b); return li;
+	}));
+	if (onBack) {
+		const li = document.createElement("li"), b = document.createElement("button");
+		b.type = "button"; b.className = "back"; b.textContent = "Voltar"; b.addEventListener("click", onBack);
+		li.append(b); menuEl.append(li);
+	}
+	menuEl.onBack = onBack;
+	const bs = menuEl.querySelectorAll("button");
+	if (bs.length) bs[Math.min(focusIdx, bs.length - 1)].focus({ preventScroll: true });
+}
+menuEl.addEventListener("keydown", (e) => {
+	const bs = [...menuEl.querySelectorAll("button")], i = bs.indexOf(document.activeElement);
+	if (i < 0) return;
+	if (e.key === "ArrowDown") bs[(i + 1) % bs.length].focus();
+	else if (e.key === "ArrowUp") bs[(i - 1 + bs.length) % bs.length].focus();
+	else if (e.key === "Home") bs[0].focus();
+	else if (e.key === "End") bs[bs.length - 1].focus();
+	else if (e.key === "ArrowRight") bs[i].click();
+	else if ((e.key === "ArrowLeft" || e.key === "Escape") && menuEl.onBack) menuEl.onBack();
+	else return;
+	e.preventDefault();
+});
+
+const HELP = "A Festa de Vale de Cegonhas é uma aventura de texto. Em cima está o desenho do sítio onde estás, por baixo o texto " +
+	"da história, e ao lado o menu das acções: Olhar, Falar, Apanhar, Usar, Dar, Ir, Tentar e Mochila. Escolhe uma acção, depois " +
+	"aquilo ou a pessoa a que se aplica. Com o teclado: setas para cima e para baixo escolhem, Enter ou seta para a direita " +
+	"confirma, Escape ou seta para a esquerda volta atrás. No menu há também Descrever a imagem, Repetir e Pontuação. " +
+	"Há cem pontos para ganhar, e algumas maneiras de perder. O jogo fica guardado sozinho neste navegador.";
+
+const EMPTY = (v) => v === V.MOCHILA || v === V.USAR || v === V.DAR ? "A mochila está vazia."
+	: v === V.FALAR ? "Não há ninguém aqui com quem falar."
+	: v === V.TENTAR ? "Não há nada de especial para tentar aqui." : "Não há nada para isso aqui.";
+
+const MAIN_EXTRA = ["Descrever a imagem", "Repetir", "Pontuação", "Como se joga", "Ecrã inicial"];
+
+function mainMenu(focusIdx = 0) {
+	const items = A.VERB_NAME.map((name, v) => ({ name, run: () => verb(v, v) }));
+	MAIN_EXTRA.forEach((name, i) => items.push({ name, run: () => extra(i, A.VERB_NAME.length + i) }));
+	show("Acções", items, null, focusIdx);
+}
+function extra(i, idx) {
+	if (i === 4) { save(); startScreen(); return; }
+	const prev = last.slice();
+	begin();
+	if (i === 0) A.describeScene(g, io);
+	else if (i === 1) (prev.length ? prev : ["Nada para repetir."]).forEach(out);
+	else if (i === 2) A.score(g, io);
+	else out(HELP);
+	mainMenu(idx);
+}
+function verb(v, idx) {
+	const o = A.options(g, v);
+	if (!o.length) { begin(); out(EMPTY(v)); mainMenu(idx); return; }
+	const back = () => mainMenu(idx);
+	show(A.VERB_NAME[v], o.map((e) => ({ name: e.name, run: () => {
+		const o2 = A.options2(g, v, e.id);
+		if (!o2.length) return run(v, e.id, -1, idx);
+		const t = v === V.FALAR ? "Falar com " + e.name + " sobre" : v === V.USAR ? "Usar " + e.name + " em" : v === V.DAR ? "Dar " + e.name + " a" : e.name;
+		show(t, o2.map((f) => ({ name: f.name, run: () => run(v, e.id, f.id, idx) })), () => verb(v, idx), 0);
+	} })), back);
+}
+function run(v, a, b, idx) {
+	begin();
+	const r = A.act(g, v, a, b, io);
+	refresh();
+	reveal();
+	if (r & (RES.MORREU | RES.GANHOU)) {
+		store.del(KEY);
+		g = null;
+		show("Fim", [{ name: "Jogar outra vez", run: chooseCharacter }, { name: "Ecrã inicial", run: startScreen }], null);
+		return;
+	}
+	save();
+	mainMenu(idx);
+}
+
+function chooseCharacter() {
+	const D = ["masculino", "feminino", "género neutro"];
+	show("Personagem", D.map((d, i) => ({ name: A.playerName(i) + ", " + d, run: () => {
+		g = A.newGame(i);
+		begin(); A.intro(g, io); A.look(g, io); refresh(); save(); mainMenu();
+	} })), startScreen);
+}
+function startScreen() {
+	const saved = store.get(KEY);
+	g = null; refresh();
+	const items = [];
+	if (A.valid(saved)) items.push({ name: "Continuar como " + A.playerName(saved.gender), run: () => {
+		g = saved; begin(); A.look(g, io); refresh(); mainMenu();
+	} });
+	items.push({ name: "Novo jogo", run: chooseCharacter });
+	items.push({ name: "Como se joga", run: () => { begin(); out(HELP); } });
+	show("Início", items, null);
+}
+
+/* ---------- preferências ---------- */
+function prefs() {
+	$("tVoz").setAttribute("aria-pressed", voice); $("tSom").setAttribute("aria-pressed", sounds);
+	store.set(PREF, { voice, sounds });
+}
+const p = store.get(PREF);
+if (p) { voice = !!p.voice; sounds = p.sounds !== false; }
+if (!window.speechSynthesis) $("tVoz").hidden = true;
+$("tVoz").addEventListener("click", () => { voice = !voice; if (!voice && window.speechSynthesis) speechSynthesis.cancel(); prefs(); });
+$("tSom").addEventListener("click", () => { sounds = !sounds; prefs(); if (sounds) play(SND.PONTOS); });
+prefs();
+
+startScreen();
+}
+</script>
+</body>
+</html>
