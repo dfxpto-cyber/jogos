@@ -41,10 +41,10 @@ O formato está explicado no manual 08a, Escrever jogos. Nada sai do seu computa
 <input type="file" id="ficheiros" multiple accept=".txt,.zip,.png,.mp3,.wav"></p>
 <p><label for="pasta">Ou escolha a pasta inteira do jogo:</label><br>
 <input type="file" id="pasta" webkitdirectory></p>
-<p>Ou experimente um dos exemplos:
-<button type="button" data-exemplo="vale-de-cegonhas.zip">A Festa de Vale de Cegonhas (com imagens e música)</button>
-<button type="button" data-exemplo="galo-de-sao-mamede.zip">O Galo de São Mamede</button>
+<p>Ou experimente o exemplo:
 <button type="button" data-exemplo="chave-da-avo.zip">A Chave da Avó (o modelo)</button></p>
+<p class="dica">As aventuras completas, com imagens e sons (A Festa de Vale de Cegonhas, O Galo de São Mamede
+e Fado às Escuras), estão na <a href="../">página dos jogos</a>, cada uma com o seu pacote para descarregar.</p>
 <p class="dica">Depois de corrigir o ficheiro no editor de texto, volte a escolhê-lo aqui para ver se ficou bem.</p>
 </section>
 
@@ -71,9 +71,14 @@ O formato está explicado no manual 08a, Escrever jogos. Nada sai do seu computa
 <section aria-labelledby="t-ajuda">
 <h2 id="t-ajuda">Começar um jogo novo</h2>
 <p>Descarregue o modelo, A Chave da Avó, mude-lhe o nome, e vá escrevendo e experimentando aqui.
-Um jogo é uma pasta com o ficheiro <strong>jogo.txt</strong>; as imagens (PNG, de preferência com 240 por 64 pontos)
-e os sons (MP3 ou WAV) ficam ao lado dele. Cada imagem tem de ter uma LEGENDA, que se ouve em «Descrever a imagem»,
-para que quem não vê o ecrã não perca nada.</p>
+Um jogo é uma pasta com o ficheiro <strong>jogo.txt</strong>; as imagens (PNG) e os sons (MP3 ou WAV) ficam ao lado
+dele. Cada imagem tem de ter uma LEGENDA, que se ouve em «Descrever a imagem», para que quem não vê o ecrã não perca
+nada.</p>
+<p><strong>As imagens, para aparecerem sempre no Cardputer:</strong> PNG sem entrelaçamento, com exactamente
+240 pontos de largura por 64 de altura, e até 16 cores (paleta de 4 bits). Assim ocupam 7,7 KB de memória.
+Imagens maiores ou com mais cores podem não aparecer quando há música de fundo a tocar. Num programa de desenho,
+escolha «PNG com paleta» e 16 cores; o programa tools/png_jogo.py, que vem com o código do firmware, converte-as.
+Os sons: mono, 22050 Hz, MP3 de 32 a 64 kbps.</p>
 <p><a href="exemplos/chave-da-avo.zip" download>Descarregar o modelo (zip)</a></p>
 </section>
 </main>
@@ -372,10 +377,11 @@ class Motor {
 		if (t.line) line = t.line;
 		let s = this.textOf(t);
 		s = s.split("\n").map((l) => (l.startsWith("#") ? " ".repeat(l.length) : l)).join("\n");
-		let depth = 0;
+		let depth = 0, top = -1;
 		for (let i = 0; i < s.length; i++) {
 			const ch = s[i];
 			if (ch === "{") {
+				if (!depth) top = i;
 				depth++;
 				if (s[i + 1] === "?") {
 					const q = s.slice(i + 2);
@@ -392,6 +398,11 @@ class Motor {
 				}
 			} else if (ch === "}") {
 				if (--depth < 0) this.fail(line, "no texto há uma chaveta } sem a { do princípio.");
+				if (!depth && top >= 0) {
+					const n = blen(s.slice(top + 1, i));
+					if (n > TMPL_CAP - 2)
+						this.fail(line, `no texto há uma chaveta {…} com demasiado texto lá dentro (${n} caracteres; o máximo são ${TMPL_CAP - 2}, e cada letra com acento conta por dois): divida-o em várias chavetas seguidas.`);
+				}
 			} else if (ch === "\n" && s[i + 1] === "\n" && depth) {
 				break;
 			}
@@ -1191,11 +1202,12 @@ function show(m, err) {
 		for (const [n, d] of Object.entries(files)) if (/\.png$/i.test(n) && d[24 + 4] !== undefined) {
 			const w = (d[16] << 24 | d[17] << 16 | d[18] << 8 | d[19]) >>> 0, h = (d[20] << 24 | d[21] << 16 | d[22] << 8 | d[23]) >>> 0;
 			if (d[28] === 1) warn.push(`A imagem ${n} está entrelaçada: grave-a outra vez sem entrelaçamento, senão não aparece no aparelho.`);
-			if (w > 1500) warn.push(`A imagem ${n} tem ${w} pontos de largura: use no máximo 1500 (o ideal é 240 ou 480).`);
+			if (w > 1500) warn.push(`A imagem ${n} tem ${w} pontos de largura: use 240 por 64 pontos (no máximo 1500 de largura).`);
 			/* memória: o aparelho descomprime com uma janela do tamanho da imagem
 			 * descomprimida (no máximo 32 KB); acima de 8 KB pode faltar com música */
 			const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[d[25]] || 1, raw = h * (Math.ceil(w * ch * d[24] / 8) + 1);
-			if (w <= 1500 && raw > 8192) warn.push(`A imagem ${n} ocupa ${Math.round(raw / 1024)} KB descomprimida: no aparelho pode não aparecer quando há música a tocar. O ideal é 240 por 64 pontos com até 16 cores (paleta de 4 bits, 8 KB); o programa tools/png_jogo.py converte-a.`);
+			if (w <= 1500 && raw > 8192) warn.push(`A imagem ${n} ocupa ${Math.round(raw / 1024)} KB descomprimida: no aparelho pode não aparecer quando há música a tocar. Use 240 por 64 pontos com até 16 cores (paleta de 4 bits: 7,7 KB); o programa tools/png_jogo.py converte-a.`);
+			else if (w <= 1500 && (w !== 240 || h !== 64)) warn.push(`A imagem ${n} tem ${w} por ${h} pontos: o espaço no ecrã é de 240 por 64; use esse tamanho, para a imagem encher o espaço sem ser reduzida.`);
 		}
 		for (const w of warn) { const p = document.createElement("p"); p.className = "erro"; p.textContent = "Aviso: " + w; v.appendChild(p); }
 	}
@@ -1442,6 +1454,25 @@ function startNew() {
 		const D3 = ["masculino", "feminino", "género neutro"];
 		menu("Personagem", motor.chars.map((n, i) => ({ id: i, name: motor.chars.length === 3 ? `${n}, ${D3[i]}` : n })), begin);
 	} else begin(0);
+}
+/* ---------------- página de um jogo (data-jogo no body): só jogar ---------------- */
+const JOGO = document.body.dataset.jogo;
+if (JOGO) {
+	for (const s of document.querySelectorAll("main > section")) if (s.id !== "jogo") s.hidden = true;
+	const b = $("#b-comecar");
+	b.addEventListener("click", async () => {
+		b.disabled = true;
+		b.textContent = "A carregar o jogo...";
+		try {
+			const r = await fetch(JOGO);
+			if (!r.ok) throw new Error();
+			await openFiles([new File([await r.blob()], JOGO)], JOGO.replace(/\.zip$/i, ""));
+		} catch (e) { motor = null; }
+		$("#resultado").hidden = true;
+		if (!motor) { b.textContent = "Não foi possível carregar o jogo. Recarregue a página."; return; }
+		b.closest("p").hidden = true;
+		$("#b-jogar").click();
+	});
 }
 $("#b-jogar").addEventListener("click", () => {
 	if (!motor) return;
