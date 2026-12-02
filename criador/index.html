@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Criador de jogos do CSDA</title>
+<style>
+:root { --fg: #111; --bg: #fff; --acc: #0b5394; --soft: #eef3f8; --err: #b00020; }
+@media (prefers-color-scheme: dark) { :root { --fg: #eee; --bg: #151515; --acc: #8ab4f8; --soft: #232a33; --err: #ff8a80; } }
+body { font: 18px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); max-width: 60rem; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.6rem; } h2 { font-size: 1.3rem; margin-top: 2rem; }
+button, input[type=file]::file-selector-button { font: inherit; padding: .4rem .9rem; margin: .2rem; border-radius: .4rem;
+  border: 2px solid var(--acc); background: var(--soft); color: var(--fg); cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+.erro { color: var(--err); font-weight: bold; }
+.ok { color: #1b7f3b; font-weight: bold; }
+@media (prefers-color-scheme: dark) { .ok { color: #7bd88f; } }
+#ecra { background: #000; color: #fff; border-radius: .5rem; padding: .5rem; }
+#imagem { width: 100%; max-width: 720px; image-rendering: pixelated; display: block; margin: 0 auto; }
+#texto { min-height: 6rem; white-space: pre-wrap; padding: .5rem; }
+#texto p { margin: .3rem 0; }
+#menu { margin-top: .5rem; }
+#menu ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; }
+.dica { font-size: .9rem; opacity: .85; }
+table { border-collapse: collapse; } td, th { border: 1px solid #888; padding: .2rem .5rem; text-align: left; }
+</style>
+</head>
+<body>
+<header>
+<h1>Criador de jogos do CSDA</h1>
+<p>Esta página serve para quem escreve aventuras para o Cardputer (Canivete Suíço Digital Acessível):
+abre o jogo, diz se há erros e em que linha, deixa jogá-lo aqui no browser tal como no aparelho,
+e faz o pacote .zip para pôr na pasta <strong>jogos</strong> do cartão.
+O formato está explicado no manual 08a, Escrever jogos. Nada sai do seu computador: o jogo é lido só aqui na página.</p>
+</header>
+
+<main>
+<section aria-labelledby="t-abrir">
+<h2 id="t-abrir">Abrir um jogo</h2>
+<p><label for="ficheiros">Escolha o jogo.txt e os ficheiros que ele usa (imagens e sons), ou um pacote .zip:</label><br>
+<input type="file" id="ficheiros" multiple accept=".txt,.zip,.png,.mp3,.wav"></p>
+<p><label for="pasta">Ou escolha a pasta inteira do jogo:</label><br>
+<input type="file" id="pasta" webkitdirectory></p>
+<p>Ou experimente um dos exemplos:
+<button type="button" data-exemplo="vale-de-cegonhas.zip">A Festa de Vale de Cegonhas (com imagens e música)</button>
+<button type="button" data-exemplo="galo-de-sao-mamede.zip">O Galo de São Mamede</button>
+<button type="button" data-exemplo="chave-da-avo.zip">A Chave da Avó (o modelo)</button></p>
+<p class="dica">Depois de corrigir o ficheiro no editor de texto, volte a escolhê-lo aqui para ver se ficou bem.</p>
+</section>
+
+<section aria-labelledby="t-res" id="resultado" hidden>
+<h2 id="t-res">Verificação</h2>
+<div id="verificacao" role="status"></div>
+<p><button type="button" id="b-zip">Fazer o pacote .zip</button>
+<button type="button" id="b-jogar">Jogar aqui</button></p>
+<details><summary>Ficheiros do jogo</summary><table id="lista"><thead><tr><th>Ficheiro</th><th>Tamanho</th><th>Usado</th></tr></thead><tbody></tbody></table></details>
+</section>
+
+<section aria-labelledby="t-jogo" id="jogo" hidden>
+<h2 id="t-jogo">A jogar: <span id="titulo-jogo"></span></h2>
+<p class="dica">O texto do jogo é anunciado pelo leitor de ecrã. <label><input type="checkbox" id="voz"> Ler também com a voz do browser</label>
+<label><input type="checkbox" id="sons" checked> Sons</label></p>
+<div id="ecra">
+<canvas id="imagem" width="240" height="64" role="img" aria-label="" hidden></canvas>
+<div id="texto" aria-live="polite"></div>
+</div>
+<p id="estado" class="dica"></p>
+<nav id="menu" aria-label="Acções"></nav>
+</section>
+
+<section aria-labelledby="t-ajuda">
+<h2 id="t-ajuda">Começar um jogo novo</h2>
+<p>Descarregue o modelo, A Chave da Avó, mude-lhe o nome, e vá escrevendo e experimentando aqui.
+Um jogo é uma pasta com o ficheiro <strong>jogo.txt</strong>; as imagens (PNG, de preferência com 240 por 64 pontos)
+e os sons (MP3 ou WAV) ficam ao lado dele. Cada imagem tem de ter uma LEGENDA, que se ouve em «Descrever a imagem»,
+para que quem não vê o ecrã não perca nada.</p>
+<p><a href="exemplos/chave-da-avo.zip" download>Descarregar o modelo (zip)</a></p>
+</section>
+</main>
+
+<script>
+/*
+ * Motor de aventuras do cartão, em JavaScript: tradução fiel de
+ * main/motor.c, para a página do criador de jogos (web/criador.html) e para
+ * jogar no browser. Os textos, as listas e os erros têm de sair iguais aos do
+ * aparelho: tests/web/paridade_motor.sh compara os dois motores.
+ *
+ * Os ficheiros do jogo chegam como um objecto { "jogo.txt": Uint8Array,
+ * "praca.png": Uint8Array, ... } (caminhos relativos à pasta do jogo).
+ */
+(function (global) {
+"use strict";
+
+const MV = { OLHAR: 0, FALAR: 1, APANHAR: 2, USAR: 3, DAR: 4, IR: 5, TENTAR: 6, MOCHILA: 7, COUNT: 8 };
+const RV_ENTRAR = 8, RV_DEPOIS = 9;
+const MOTOR_OK = 0, MOTOR_MORREU = 1, MOTOR_GANHOU = 2, MOTOR_MUDOU_SALA = 4;
+const MAX_OPTS = 32;
+
+const K_FLAG = 0, K_SALA = 1, K_OBJ = 2, K_TEMA = 3, K_ACCAO = 4, K_ANY = 5, K_MIM = 6;
+const SYM_ANY = 1, SYM_MIM = 2;
+const T_COISA = 0, T_FIXO = 1, T_PESSOA = 2;
+const LOC_NENHURES = 0, LOC_MOCHILA = -1;
+const LOC_SALA = (s) => s + 1;
+const VAR_IMG = 0, VAR_AMB = 1;
+const C_SALA = 0, C_TEM = 1, C_AQUI = 2, C_FLAG = 3, C_CMP = 4, C_ACASO = 5, C_PERSONAGEM = 6;
+const A_MARCA = 0, A_DESMARCA = 1, A_SOMA = 2, A_POE = 3, A_PONTOS = 4, A_GANHA = 5, A_PERDE = 6, A_COLOCA = 7,
+	A_VAI = 8, A_SOM = 9, A_MORRE = 10, A_VENCE = 11, A_DESCREVE = 12;
+const MAX_SYMS = 1000;
+const TMPL_CAP = 600;
+const VERB_NAMES = ["Olhar", "Falar", "Apanhar", "Usar", "Dar", "Ir", "Tentar", "Mochila"];
+
+const enc = new TextEncoder();
+const dec = new TextDecoder("utf-8");
+const blen = (s) => enc.encode(s).length;
+const i16 = (x) => (x << 16) >> 16;
+
+/* corta um texto a n bytes de UTF-8 (sem partir letras) */
+function cut(s, n) {
+	if (blen(s) <= n) return s;
+	let out = "", b = 0;
+	for (const ch of s) {
+		const k = blen(ch);
+		if (b + k > n) break;
+		out += ch;
+		b += k;
+	}
+	return out;
+}
+
+function lowerId(s) {
+	let o = "";
+	for (const ch of s) {
+		const c = ch.codePointAt(0);
+		if (c >= 65 && c <= 90) o += String.fromCharCode(c + 32);
+		else if (c >= 0xC0 && c <= 0xDE && c !== 0xD7) o += String.fromCharCode(c + 32);
+		else o += ch;
+	}
+	return o;
+}
+const asciiLower = (s) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
+
+function trim(s) {
+	return s.replace(/^[ \t]+/, "").replace(/[ \t\r\n]+$/, "");
+}
+
+/* palavras separadas por espaços: word() do C */
+class Words {
+	constructor(s) { this.s = s; this.i = 0; }
+	next() {
+		const s = this.s;
+		while (this.i < s.length && (s[this.i] === " " || s[this.i] === "\t")) this.i++;
+		if (this.i >= s.length) return null;
+		const st = this.i;
+		while (this.i < s.length && s[this.i] !== " " && s[this.i] !== "\t") this.i++;
+		const w = s.slice(st, this.i);
+		if (this.i < s.length) this.i++;
+		return w;
+	}
+	rest() { return this.s.slice(this.i); }
+}
+
+function strtok(s, seps) {
+	const out = [];
+	let cur = "";
+	for (const ch of s) {
+		if (seps.includes(ch)) {
+			if (cur) out.push(cur);
+			cur = "";
+		} else cur += ch;
+	}
+	if (cur) out.push(cur);
+	return out;
+}
+
+function num(s) {
+	if (!/^\s*[+-]?\d+$/.test(s)) return null;
+	let v = parseInt(s, 10);
+	if (v < -30000) v = -30000;
+	if (v > 30000) v = 30000;
+	return v;
+}
+
+/* palavra-chave no início da linha (maiúsculas, acentos opcionais) */
+const KW_ACC = { "À": "A", "Á": "A", "Â": "A", "Ã": "A", "Ç": "C", "É": "E", "Ê": "E", "Í": "I", "Ó": "O", "Ô": "O",
+	"Õ": "O", "Ú": "U" };
+function keyword(line) {
+	let kw = "", i = 0;
+	for (; i < line.length; i++) {
+		const ch = line[i], c = ch.charCodeAt(0);
+		if (c >= 65 && c <= 90) kw += ch;
+		else if (c >= 0xC0 && c <= 0xFF) {
+			if (!KW_ACC[ch]) return null;
+			kw += KW_ACC[ch];
+		} else break;
+	}
+	if (kw.length < 2 || line[i] !== ":") return null;
+	return { kw: kw.slice(0, 23), rest: i + 1 };
+}
+
+const VERB_WORDS = ["olhar", "falar", "apanhar", "usar", "dar", "ir", "tentar", "mochila", "entrar", "depois"];
+function verbOf(w) {
+	const b = lowerId(cut(w, 31));
+	const i = VERB_WORDS.indexOf(b);
+	if (i >= 0) return i === MV.MOCHILA ? -1 : i;
+	if (b === "examinar" || b === "ver") return MV.OLHAR;
+	if (b === "pegar" || b === "levar") return MV.APANHAR;
+	return -1;
+}
+
+class Fail extends Error {}
+
+class Motor {
+	constructor() {
+		this.syms = []; this.rooms = []; this.objs = []; this.topics = []; this.exits = []; this.rules = [];
+		this.vars = []; this.conds = []; this.acts = [];
+		this.title = ""; this.author = ""; this.chars = []; this.start = 0; this.maxScore = 0;
+		this.intro = { off: 0, len: 0, line: 0 }; this.about = { off: 0, len: 0, line: 0 };
+		this.noLists = false; this.anyImage = false;
+		this.used = new Array(MV.COUNT).fill(false);
+		this.val = null; this.room = 0; this.character = 0; this.score = 0; this.moves = 0; this.rnd = 0;
+		this.result = 0;
+	}
+
+	/* ---------- símbolos ---------- */
+	symFind(id) {
+		for (let i = 1; i < this.syms.length; i++) if (this.syms[i].name === id) return i;
+		return 0;
+	}
+	symGet(raw, line) {
+		const id = lowerId(cut(raw, 99));
+		const s = this.symFind(id);
+		if (s) return s;
+		if (this.syms.length >= MAX_SYMS) return 0;
+		this.syms.push({ name: id, kind: K_FLAG, line, idx: 0 });
+		return this.syms.length - 1;
+	}
+	find(id) { return this.symFind(lowerId(cut(id, 99))); }
+
+	/* ---------- carregar ---------- */
+	fail(line, msg) {
+		if (this.failed) return;
+		this.failed = true;
+		this.err = cut(`Linha ${line}: ${msg}`, 299);
+		throw new Fail(this.err);
+	}
+
+	condParse1(p, create, line) {
+		const W = new Words(p);
+		const c = { op: 0, neg: 0, cmp: 0, a: 0, n: 0 };
+		let w = W.next();
+		if (w === null) return { e: "condição vazia." };
+		let lw = lowerId(cut(w, 39));
+		if (lw === "não" || lw === "nao") {
+			c.neg = 1;
+			w = W.next();
+			if (w === null) return { e: "falta o que vem depois de não." };
+			lw = lowerId(cut(w, 39));
+		}
+		if (["sala", "tem", "aqui", "personagem", "acaso"].includes(lw)) {
+			const x = W.next();
+			if (x === null) return { e: `falta o nome depois de ${lw}.` };
+			if (lw === "acaso" || lw === "personagem") {
+				const n = num(x);
+				if (n === null) return { e: `${lw} precisa de um número, por exemplo ${lw} 2.` };
+				c.op = lw[0] === "a" ? C_ACASO : C_PERSONAGEM;
+				c.n = i16(n);
+			} else {
+				c.op = lw[0] === "s" ? C_SALA : lw[0] === "t" ? C_TEM : C_AQUI;
+				c.a = create ? this.symGet(x, line) : this.find(x);
+			}
+		} else {
+			c.a = create ? this.symGet(w, line) : this.find(w);
+			const op = W.next();
+			if (op !== null) {
+				const k = ["=", "!=", "<", "<=", ">", ">="].indexOf(op);
+				const nv = W.next();
+				const n = nv === null ? null : num(nv);
+				if (k < 0 || n === null) return { e: "comparação inválida: escreva por exemplo vezes >= 3." };
+				c.op = C_CMP; c.cmp = k; c.n = i16(n);
+			} else c.op = C_FLAG;
+		}
+		if (W.next() !== null) return { e: "condição com palavras a mais: separe as condições com ponto e vírgula." };
+		if (!c.a && c.op !== C_ACASO && c.op !== C_PERSONAGEM)
+			return { e: create ? "memória insuficiente." : "nome desconhecido." };
+		return { c };
+	}
+
+	parseConds(owner, s, line) {
+		owner.c0 = this.conds.length;
+		for (const part of strtok(s, ";,")) {
+			const p = trim(part);
+			if (!p) continue;
+			const r = this.condParse1(p, true, line);
+			if (r.e) this.fail(line, r.e);
+			this.conds.push(r.c);
+		}
+		owner.nc = this.conds.length - owner.c0;
+	}
+
+	parseActs(r, s, line) {
+		r.a0 = this.acts.length;
+		const A = { marca: [A_MARCA, 1], desmarca: [A_DESMARCA, 1], soma: [A_SOMA, 2], "põe": [A_POE, 2], poe: [A_POE, 2],
+			pontos: [A_PONTOS, 1], ganha: [A_GANHA, 1], perde: [A_PERDE, 1], coloca: [A_COLOCA, 2], vai: [A_VAI, 1],
+			som: [A_SOM, 1], morre: [A_MORRE, 0], vence: [A_VENCE, 0], descreve: [A_DESCREVE, 0] };
+		for (const part of strtok(s, ";,")) {
+			const p = trim(part);
+			if (!p) continue;
+			const W = new Words(p);
+			const lw = lowerId(cut(W.next() || "", 39));
+			const d = Object.prototype.hasOwnProperty.call(A, lw) ? A[lw] : null;
+			if (!d) this.fail(line, `acção desconhecida: ${lw}. As acções são marca, desmarca, soma, põe, pontos, ganha, perde, coloca, vai, som, morre, vence e descreve.`);
+			const a = { op: d[0], a: 0, b: 0, n: 0, s: "" };
+			const x = d[1] ? W.next() : null;
+			let y = d[1] > 1 ? W.next() : null;
+			if ((d[1] && x === null) || (d[1] > 1 && y === null)) this.fail(line, `faltam palavras na acção ${lw}.`);
+			switch (a.op) {
+			case A_PONTOS: {
+				const n = num(x);
+				if (n === null) this.fail(line, "pontos precisa de um número.");
+				a.n = i16(n);
+				break;
+			}
+			case A_SOMA: case A_POE: {
+				a.a = this.symGet(x, line);
+				const n = num(y);
+				if (n === null) this.fail(line, `${lw} precisa de um número no fim, por exemplo ${lw} vezes 1.`);
+				a.n = i16(n);
+				break;
+			}
+			case A_SOM: {
+				let snd = cut(x, 99);
+				if (!snd.includes(".")) snd = lowerId(snd);
+				a.s = snd;
+				break;
+			}
+			case A_COLOCA:
+				a.a = this.symGet(x, line);
+				if (asciiLower(y) === "em" && (y = W.next()) === null)
+					this.fail(line, "coloca precisa do objecto e da sala: coloca chave igreja.");
+				a.b = this.symGet(y, line);
+				break;
+			default:
+				if (x !== null) a.a = this.symGet(x, line);
+			}
+			if (W.next() !== null) this.fail(line, `acção ${lw} com palavras a mais: separe as acções com ponto e vírgula.`);
+			this.acts.push(a);
+		}
+		r.na = this.acts.length - r.a0;
+	}
+
+	need(s, kind, line, what) {
+		if (!s) return;
+		const y = this.syms[s];
+		if (y.kind === kind || y.kind === K_ANY) return;
+		if (y.kind === K_FLAG) this.fail(line, `${what} ${y.name} não existe.`);
+		else this.fail(line, `${y.name} não é ${what}.`);
+	}
+
+	fileFind(name) {
+		const want = name.toLowerCase();
+		for (const k of Object.keys(this.files)) if (k.toLowerCase() === want) return k;
+		return null;
+	}
+	fileOk(name, line) {
+		if (!this.fileFind(name)) this.fail(line, `o ficheiro ${name} não está na pasta do jogo.`);
+	}
+
+	textOf(t) { return dec.decode(this.buf.subarray(t.off, t.off + t.len)); }
+
+	checkText(t, line) {
+		if (!t.len) return;
+		if (t.line) line = t.line;
+		let s = this.textOf(t);
+		s = s.split("\n").map((l) => (l.startsWith("#") ? " ".repeat(l.length) : l)).join("\n");
+		let depth = 0;
+		for (let i = 0; i < s.length; i++) {
+			const ch = s[i];
+			if (ch === "{") {
+				depth++;
+				if (s[i + 1] === "?") {
+					const q = s.slice(i + 2);
+					const k = q.search(/[|}]/);
+					if (k < 0 || q[k] !== "|")
+						this.fail(line, "no texto, {? precisa de uma barra: {?condição|texto se sim|texto se não}.");
+					const shown = trim(cut(q.slice(0, k), 119));
+					const r = this.condParse1(shown, true, line);
+					if (r.e) this.fail(line, `no texto, a condição {?${shown}}: ${r.e}`);
+					const cc = r.c;
+					if ((cc.op === C_SALA && this.syms[cc.a].kind !== K_SALA) ||
+						((cc.op === C_TEM || cc.op === C_AQUI) && this.syms[cc.a].kind !== K_OBJ))
+						this.fail(line, `no texto, a condição {?${shown}} fala de uma sala ou de um objecto que não existe.`);
+				}
+			} else if (ch === "}") {
+				if (--depth < 0) this.fail(line, "no texto há uma chaveta } sem a { do princípio.");
+			} else if (ch === "\n" && s[i + 1] === "\n" && depth) {
+				break;
+			}
+		}
+		if (depth > 0)
+			this.fail(line, "no texto há uma chaveta { sem a } do fim (não pode passar de um parágrafo para outro).");
+	}
+
+	check(lastLine) {
+		if (!this.rooms.length) this.fail(lastLine, "o jogo não tem nenhuma SALA.");
+		if (!this.start) this.start = this.rooms[0].sym;
+		this.need(this.start, K_SALA, 1, "a sala de INICIO");
+		for (const e of this.exits) this.need(e.to, K_SALA, e.line, "a sala");
+		for (const o of this.objs) if (o.where && o.where !== 0xFFFF) this.need(o.where, K_SALA, o.line, "a sala");
+		this.checkText(this.intro, 1);
+		this.checkText(this.about, 1);
+		for (const r of this.rooms) this.checkText(r.txt, r.line);
+		for (const o of this.objs) this.checkText(o.txt, o.line);
+		for (const r of this.rules) this.checkText(r.txt, r.line);
+		for (const v of this.vars) this.checkText(v.legend, v.line);
+		for (const v of this.vars) {
+			for (let k = 0; k < v.nc; k++) {
+				const c = this.conds[v.c0 + k];
+				if (c.op === C_SALA) this.need(c.a, K_SALA, v.line, "a sala");
+				else if (c.op === C_TEM || c.op === C_AQUI) this.need(c.a, K_OBJ, v.line, "o objecto");
+			}
+			if (v.kind === VAR_IMG && !v.legend.len)
+				this.fail(v.line, `a imagem ${v.file} precisa de LEGENDA: uma descrição para quem não vê o ecrã.`);
+			if (v.file.includes(".")) this.fileOk(v.file, v.line);
+		}
+		for (const r of this.rooms) if (r.enterSnd.includes(".")) this.fileOk(r.enterSnd, r.line);
+		for (const r of this.rules) {
+			const ln = r.line;
+			for (let k = 0; k < r.na; k++) {
+				const a = this.acts[r.a0 + k];
+				if (a.op === A_SOM && a.s.includes(".")) this.fileOk(a.s, ln);
+			}
+			switch (r.verb) {
+			case MV.OLHAR: case MV.APANHAR: this.need(r.a, K_OBJ, ln, "o objecto"); break;
+			case MV.FALAR: this.need(r.a, K_OBJ, ln, "o objecto"); this.need(r.b, K_TEMA, ln, "o tema"); break;
+			case MV.USAR: case MV.DAR:
+				this.need(r.a, K_OBJ, ln, "o objecto");
+				if (!(r.verb === MV.USAR && r.b === SYM_MIM)) this.need(r.b, K_OBJ, ln, "o objecto");
+				break;
+			case MV.IR: case RV_ENTRAR: this.need(r.a, K_SALA, ln, "a sala"); break;
+			}
+			for (let k = 0; k < r.nc; k++) {
+				const c = this.conds[r.c0 + k];
+				if (c.op === C_SALA) this.need(c.a, K_SALA, ln, "a sala");
+				else if (c.op === C_TEM || c.op === C_AQUI) this.need(c.a, K_OBJ, ln, "o objecto");
+				else if ((c.op === C_FLAG || c.op === C_CMP) && this.syms[c.a].kind !== K_FLAG)
+					this.fail(ln, `${this.syms[c.a].name} é uma sala, um objecto ou um tema, não uma marca: use tem, aqui ou sala.`);
+			}
+			for (let k = 0; k < r.na; k++) {
+				const a = this.acts[r.a0 + k];
+				switch (a.op) {
+				case A_GANHA: case A_PERDE: this.need(a.a, K_OBJ, ln, "o objecto"); break;
+				case A_COLOCA: this.need(a.a, K_OBJ, ln, "o objecto"); this.need(a.b, K_SALA, ln, "a sala"); break;
+				case A_VAI: this.need(a.a, K_SALA, ln, "a sala"); break;
+				case A_MARCA: case A_DESMARCA: case A_SOMA: case A_POE:
+					if (this.syms[a.a].kind !== K_FLAG) this.fail(ln, `${this.syms[a.a].name} não é uma marca nem um contador.`);
+				}
+			}
+		}
+	}
+
+	define(id, kind, what, line) {
+		const s = this.symGet(id, line);
+		if (!s) this.fail(line, "memória insuficiente.");
+		if (s === SYM_ANY || s === SYM_MIM) this.fail(line, `${id} é uma palavra reservada: escolha outro identificador.`);
+		if (this.syms[s].kind !== K_FLAG) this.fail(line, `${id} já foi definido antes.`);
+		if (id.includes(" ") || !id) this.fail(line, `o identificador d${what} não pode ter espaços: use sublinhados, como porta_da_igreja.`);
+		this.syms[s].kind = kind;
+		return s;
+	}
+
+	load(files, mainName) {
+		this.files = files;
+		const buf = files[mainName];
+		this.buf = buf;
+		this.syms.push({ name: "*nada*", kind: 0xFF, line: 0, idx: 0 });
+		this.symGet("*", 0);
+		this.symGet("mim", 0);
+		this.syms[SYM_ANY].kind = K_ANY;
+		this.syms[SYM_MIM].kind = K_MIM;
+		let blk = 0; /* 1 JOGO 2 SALA 3 OBJ 4 TEMA 5 QUANDO */
+		let openTxt = null;
+		let pos = 0, lineNo = 0;
+		const N = buf.length;
+		try {
+			while (pos < N) {
+				let start = pos;
+				let end = buf.indexOf(10, pos);
+				if (end < 0) end = N;
+				pos = end + 1;
+				lineNo++;
+				let bytes = buf.subarray(start, end);
+				if (bytes.length > 399) bytes = bytes.subarray(0, 399);
+				if (bytes.length && bytes[bytes.length - 1] === 13) bytes = bytes.subarray(0, bytes.length - 1);
+				if (lineNo === 1 && bytes[0] === 0xEF && bytes[1] === 0xBB) {
+					bytes = bytes.subarray(3);
+					start += 3;
+				}
+				if (bytes[0] === 35) continue; /* # */
+				const line = dec.decode(bytes);
+				const k = keyword(line);
+				if (!k) continue;
+				if (openTxt) {
+					openTxt.len = start - openTxt.off;
+					openTxt = null;
+				}
+				let q = k.rest;
+				while (line[q] === " " || line[q] === "\t") q++;
+				const voff = start + blen(line.slice(0, q));
+				let val = trim(line.slice(k.rest));
+				const kw = k.kw;
+				const L = lineNo;
+				if (kw === "JOGO") {
+					blk = 1;
+					this.title = val;
+					this.hasTitle = true;
+				} else if (kw === "SALA") {
+					blk = 2;
+					val = lowerId(val);
+					const s = this.define(val, K_SALA, "a sala", L);
+					this.syms[s].idx = this.rooms.length;
+					this.rooms.push({ sym: s, name: this.syms[s].name, txt: { off: 0, len: 0, line: 0 }, enterSnd: "", line: L });
+				} else if (kw === "OBJECTO" || kw === "OBJETO" || kw === "PESSOA") {
+					blk = 3;
+					val = lowerId(val);
+					const s = this.define(val, K_OBJ, "o objecto", L);
+					this.syms[s].idx = this.objs.length;
+					this.objs.push({ sym: s, name: this.syms[s].name, txt: { off: 0, len: 0, line: 0 },
+						type: kw[0] === "P" ? T_PESSOA : T_COISA, where: 0, line: L });
+				} else if (kw === "TEMA") {
+					blk = 4;
+					val = lowerId(val);
+					const s = this.define(val, K_TEMA, "o tema", L);
+					this.syms[s].idx = this.topics.length;
+					this.topics.push({ sym: s, name: this.syms[s].name });
+				} else if (kw === "QUANDO") {
+					blk = 5;
+					const r = { verb: 0, a: 0, b: 0, c0: this.conds.length, nc: 0, a0: this.acts.length, na: 0,
+						txt: { off: 0, len: 0, line: 0 }, label: "", line: L };
+					const W = new Words(val);
+					const w = W.next();
+					const vb = w === null ? -1 : verbOf(w);
+					if (vb < 0) this.fail(L, "QUANDO precisa de um verbo: olhar, falar, apanhar, usar, dar, ir, tentar, entrar ou depois.");
+					r.verb = vb;
+					const x = W.next();
+					let y = W.next();
+					if (y !== null && ["em", "a", "ao", "à", "sobre", "com"].includes(asciiLower(y))) y = W.next();
+					if (W.next() !== null) this.fail(L, "QUANDO com palavras a mais.");
+					if (vb === RV_DEPOIS && x !== null) this.fail(L, "QUANDO depois não leva mais nada.");
+					if ([MV.APANHAR, MV.USAR, MV.DAR, MV.IR, MV.TENTAR, MV.FALAR, RV_ENTRAR].includes(vb) && x === null)
+						this.fail(L, `falta o alvo do verbo ${w}.`);
+					if (y !== null && vb !== MV.USAR && vb !== MV.DAR && vb !== MV.FALAR) this.fail(L, `o verbo ${w} só leva um alvo.`);
+					if (vb === MV.DAR && y === null) this.fail(L, "dar precisa do objecto e da pessoa: QUANDO: dar flores padre.");
+					if (x !== null) {
+						let s;
+						if (vb === MV.TENTAR) {
+							const id = lowerId(cut(x, 99));
+							s = this.symGet(id, L);
+							if (s && this.syms[s].kind === K_FLAG) this.syms[s].kind = K_ACCAO;
+							else if (s && this.syms[s].kind !== K_ACCAO) this.fail(L, `${id} já é outra coisa; dê outro nome a esta tentativa.`);
+						} else s = this.symGet(x, L);
+						r.a = s;
+					}
+					if (y !== null) r.b = this.symGet(y, L);
+					this.rules.push(r);
+				} else {
+					const r = blk === 5 ? this.rules[this.rules.length - 1] : null;
+					const rm = blk === 2 ? this.rooms[this.rooms.length - 1] : null;
+					const ob = blk === 3 ? this.objs[this.objs.length - 1] : null;
+					const tp = blk === 4 ? this.topics[this.topics.length - 1] : null;
+					const isText = ["TEXTO", "INTRODUCAO", "SOBRE", "DESCRICAO"].includes(kw);
+					const lastVar = this.vars.length ? this.vars[this.vars.length - 1] : null;
+					if (isText) {
+						let t = null;
+						if (kw === "INTRODUCAO" && blk === 1) t = this.intro;
+						else if (kw === "SOBRE" && blk === 1) t = this.about;
+						else if (r) t = r.txt;
+						else if (rm) t = rm.txt;
+						else if (ob) t = ob.txt;
+						if (!t) this.fail(L, `${kw} fora do sítio.`);
+						t.off = voff;
+						t.line = L;
+						openTxt = t;
+					} else if (blk === 1 && kw === "AUTOR") this.author = val;
+					else if (blk === 1 && kw === "VERSAO") { /* nada */ }
+					else if (blk === 1 && kw === "PERSONAGENS") {
+						this.chars = strtok(val, ",|").slice(0, 3).map(trim);
+					} else if (blk === 1 && kw === "INICIO") this.start = this.symGet(val, L);
+					else if (blk === 1 && kw === "PONTOS") {
+						const n = num(val);
+						if (n === null) this.fail(L, "PONTOS precisa de um número.");
+						this.maxScore = n;
+					} else if (kw === "NOME" && (rm || ob || tp || r)) {
+						if (rm) rm.name = val;
+						else if (ob) ob.name = val;
+						else if (tp) tp.name = val;
+						else r.label = val;
+					} else if (rm && kw === "SAIDA") {
+						const W = new Words(val);
+						const to = W.next();
+						if (to === null) this.fail(L, "SAIDA precisa da sala de destino.");
+						let lab = trim(W.rest());
+						if (lab[0] === "=" || lab[0] === "-" || lab[0] === ":") lab = trim(lab.slice(1));
+						this.exits.push({ from: rm.sym, to: this.symGet(to, L), label: lab, line: L });
+					} else if (ob && kw === "ONDE") {
+						val = lowerId(val);
+						if (val === "mochila") ob.where = 0xFFFF;
+						else if (val === "nenhures" || val === "nenhum" || !val) ob.where = 0;
+						else ob.where = this.symGet(val, L);
+					} else if (ob && kw === "TIPO") {
+						val = lowerId(val);
+						if (val === "coisa") ob.type = T_COISA;
+						else if (val === "fixo" || val === "fixa") ob.type = T_FIXO;
+						else if (val === "pessoa" || val === "animal") ob.type = T_PESSOA;
+						else this.fail(L, "TIPO pode ser coisa, fixo ou pessoa.");
+					} else if (r && kw === "SE") {
+						if (r.nc) this.fail(L, "a regra já tem SE: junte as condições numa só linha, separadas por ponto e vírgula.");
+						this.parseConds(r, val, L);
+					} else if (rm && kw === "SE") {
+						if (!lastVar || lastVar.room !== rm.sym) this.fail(L, "numa SALA, o SE vem a seguir a uma IMAGEM ou a um AMBIENTE.");
+						this.parseConds(lastVar, val, L);
+					} else if (rm && (kw === "IMAGEM" || kw === "AMBIENTE")) {
+						const img = kw[0] === "I";
+						if (!img) val = lowerId(val);
+						if (img && !val.includes(".")) this.fail(L, "IMAGEM precisa do nome do ficheiro, por exemplo praca.png.");
+						this.vars.push({ room: rm.sym, file: val, c0: this.conds.length, nc: 0, kind: img ? VAR_IMG : VAR_AMB,
+							legend: { off: 0, len: 0, line: 0 }, line: L });
+						if (img) this.anyImage = true;
+					} else if (rm && kw === "LEGENDA") {
+						if (!lastVar || lastVar.room !== rm.sym || lastVar.kind !== VAR_IMG) this.fail(L, "LEGENDA vem a seguir a uma IMAGEM.");
+						lastVar.legend.off = voff;
+						lastVar.legend.line = L;
+						openTxt = lastVar.legend;
+					} else if (rm && kw === "SOM") rm.enterSnd = lowerId(val);
+					else if (blk === 1 && kw === "LISTAS") {
+						val = lowerId(val);
+						this.noLists = val === "não" || val === "nao";
+					} else if (r && kw === "FAZ") this.parseActs(r, val, L);
+					else this.fail(L, `palavra-chave desconhecida ou fora do sítio: ${kw}.`);
+				}
+			}
+			if (openTxt) openTxt.len = N - openTxt.off;
+			this.fsize = N;
+			if (!this.hasTitle) this.fail(1, "o ficheiro tem de começar por JOGO: e o título.");
+			this.check(lineNo);
+		} catch (e) {
+			if (e instanceof Fail) return false;
+			throw e;
+		}
+		this.val = new Int16Array(this.syms.length);
+		for (const r of this.rules) if (r.verb < MV.COUNT) this.used[r.verb] = true;
+		for (const o of this.objs) {
+			if (o.type === T_PESSOA) this.used[MV.FALAR] = true;
+			if (o.type === T_COISA) this.used[MV.APANHAR] = true;
+		}
+		this.used[MV.OLHAR] = this.used[MV.IR] = this.used[MV.MOCHILA] = true;
+		this.newGame(0);
+		return true;
+	}
+
+	/* ---------- estado ---------- */
+	newGame(character) {
+		this.val.fill(0);
+		for (const o of this.objs) {
+			const w = o.where;
+			this.val[o.sym] = w === 0xFFFF ? LOC_MOCHILA : w ? LOC_SALA(w) : LOC_NENHURES;
+		}
+		this.room = this.start;
+		this.character = character < 0 || character >= (this.chars.length || 1) ? 0 : character;
+		this.score = 0;
+		this.moves = 0;
+		this.rnd = (12345 + character) >>> 0;
+	}
+
+	/* ---------- saída de texto ---------- */
+	emNew(io) {
+		return { io, out: "", n: 0, space: false, tmpl: "", tn: -1, depth: 0, nest: 0 };
+	}
+	emFlush(e) {
+		e.out = e.out.replace(/ +$/, "");
+		e.n = blen(e.out);
+		if (!e.n) return;
+		if (e.io && e.io.say) e.io.say(e.out);
+		e.out = ""; e.n = 0; e.space = false;
+	}
+	emChar(e, c) {
+		if (c === " " || c === "\t" || c === "\n") {
+			if (e.n) e.space = true;
+			return;
+		}
+		if (e.space && e.n) {
+			const p = e.out[e.out.length - 1];
+			if (e.n > 450 && (p === "." || p === "!" || p === "?" || p === ":")) this.emFlush(e);
+			else if (e.n > 640) this.emFlush(e);
+			if (e.n) { e.out += " "; e.n++; }
+		}
+		e.space = false;
+		if (e.n < 699) { e.out += c; e.n += blen(c); }
+	}
+	charName() {
+		return this.chars.length ? this.chars[this.character < this.chars.length ? this.character : 0] : "tu";
+	}
+	splitTop(t, max) {
+		const parts = [];
+		let d = 0, cur = "";
+		for (const ch of t) {
+			if (ch === "{") d++;
+			else if (ch === "}") d--;
+			else if (ch === "|" && d === 0 && parts.length + 1 < max) { parts.push(cur); cur = ""; continue; }
+			cur += ch;
+		}
+		parts.push(cur);
+		return parts;
+	}
+	emFeed(e, s) { for (const ch of s) this.emSrc(e, ch); }
+	emTemplate(e) {
+		const t = e.tmpl;
+		e.tn = -1;
+		e.tmpl = "";
+		if (e.nest > 4) return;
+		e.nest++;
+		if (asciiLower(t) === "nome") {
+			for (const ch of cut(this.charName(), 63)) this.emChar(e, ch);
+		} else if (t[0] === "?") {
+			const parts = this.splitTop(t.slice(1), 3);
+			if (parts.length >= 2) {
+				const r = this.condParse1(trim(parts[0]), false, 0);
+				if (!r.e) this.emFeed(e, this.condOk(r.c) ? parts[1] : parts.length > 2 ? parts[2] : "");
+			}
+		} else {
+			const parts = this.splitTop(t, 8);
+			const k = this.character < parts.length ? this.character : parts.length - 1;
+			this.emFeed(e, parts[k]);
+		}
+		e.nest--;
+	}
+	emUnclosed(e) {
+		if (e.tn < 0) return;
+		const t = e.tmpl;
+		e.tn = -1; e.tmpl = ""; e.depth = 0;
+		this.emChar(e, "{");
+		for (const ch of t) this.emChar(e, ch);
+	}
+	emSrc(e, c) {
+		if (e.tn >= 0) {
+			if (c === "}" && e.depth === 0) this.emTemplate(e);
+			else if (e.tn >= TMPL_CAP - 2) { this.emUnclosed(e); this.emChar(e, c); }
+			else {
+				if (c === "{") e.depth++;
+				if (c === "}") e.depth--;
+				const ch = c === "\n" ? " " : c;
+				e.tmpl += ch;
+				e.tn += blen(ch);
+			}
+			return;
+		}
+		if (c === "{") { e.tn = 0; e.tmpl = ""; e.depth = 0; return; }
+		if (c === "\r") return;
+		this.emChar(e, c);
+	}
+	sayTxt(io, t) {
+		if (!t.len) return;
+		const e = this.emNew(io);
+		const s = this.textOf(t);
+		let bol = true, comment = false, nl = 0;
+		for (const c of s) {
+			if (c === "\r") continue;
+			if (bol && c === "#") comment = true;
+			if (c === "\n") {
+				if (!comment) {
+					nl++;
+					if (nl >= 2) { this.emUnclosed(e); this.emFlush(e); }
+					else this.emSrc(e, "\n");
+				}
+				bol = true; comment = false;
+				continue;
+			}
+			if (comment) continue;
+			if (bol && (c === " " || c === "\t")) continue;
+			bol = false; nl = 0;
+			this.emSrc(e, c);
+		}
+		this.emUnclosed(e);
+		this.emFlush(e);
+	}
+	expand(s, cap) {
+		const e = this.emNew(null);
+		for (const ch of s) this.emSrc(e, ch);
+		this.emUnclosed(e);
+		return cut(e.out.replace(/ +$/, ""), cap - 1);
+	}
+	sayf(io, s) {
+		let out = this.expand(cut(s, 399), 400);
+		if (out[0] >= "a" && out[0] <= "z") out = out[0].toUpperCase() + out.slice(1);
+		if (io && io.say && out) io.say(out);
+	}
+	sound(io, s) { if (io && io.sound) io.sound(s); }
+	objName(sym) { return this.expand(this.objs[this.syms[sym].idx].name, 100); }
+
+	/* ---------- regras ---------- */
+	rand() {
+		this.rnd = (Math.imul(this.rnd, 1103515245) + 12345) >>> 0;
+		return (this.rnd >>> 16) & 0x7FFF;
+	}
+	here(obj) { const v = this.val[obj]; return v === LOC_MOCHILA || v === LOC_SALA(this.room); }
+	condOk(c) {
+		let r = false;
+		switch (c.op) {
+		case C_SALA: r = this.room === c.a; break;
+		case C_TEM: r = this.val[c.a] === LOC_MOCHILA; break;
+		case C_AQUI: r = this.here(c.a); break;
+		case C_FLAG: r = this.val[c.a] !== 0; break;
+		case C_ACASO: r = this.rand() % 100 < c.n; break;
+		case C_PERSONAGEM: r = this.character + 1 === c.n; break;
+		case C_CMP: {
+			const v = this.val[c.a], n = c.n;
+			r = [v === n, v !== n, v < n, v <= n, v > n, v >= n][c.cmp];
+			break;
+		}
+		}
+		return c.neg ? !r : r;
+	}
+	ruleOk(r) {
+		for (let i = 0; i < r.nc; i++) if (!this.condOk(this.conds[r.c0 + i])) return false;
+		return true;
+	}
+	static slot(r, x) { return r === x || (r === SYM_ANY && x > 0); }
+	findRule(verb, a, b) {
+		for (let pass = 0; pass < 2; pass++)
+			for (let i = 0; i < this.rules.length; i++) {
+				const r = this.rules[i];
+				if (r.verb !== verb) continue;
+				const exact = r.a === a && r.b === b;
+				const match = pass === 0 ? exact : !exact && Motor.slot(r.a, a) && Motor.slot(r.b, b);
+				if (match && this.ruleOk(r)) return i;
+			}
+		return -1;
+	}
+	anyRule(verb, a, b) {
+		return this.rules.some((r) => r.verb === verb && Motor.slot(r.a, a) && r.b === b);
+	}
+	filePath(name) { return name; }
+	play(io, name) {
+		if (!name || !io || !io.sound) return;
+		io.sound(name.includes(".") ? "ficheiro:" + name : name);
+	}
+	runRuleX(ri, io, inLook) {
+		const r = this.rules[ri];
+		this.sayTxt(io, r.txt);
+		for (let i = 0; i < r.na; i++) {
+			const a = this.acts[r.a0 + i];
+			if (inLook && (a.op === A_VAI || a.op === A_DESCREVE)) continue;
+			switch (a.op) {
+			case A_MARCA: this.val[a.a] = 1; break;
+			case A_DESMARCA: this.val[a.a] = 0; break;
+			case A_SOMA: this.val[a.a] = i16(this.val[a.a] + a.n); break;
+			case A_POE: this.val[a.a] = a.n; break;
+			case A_PONTOS:
+				this.score = i16(this.score + a.n);
+				if (a.n > 0) {
+					this.sound(io, "pontos");
+					this.sayf(io, a.n === 1 ? `Mais ${a.n} ponto.` : `Mais ${a.n} pontos.`);
+				}
+				break;
+			case A_GANHA: this.val[a.a] = LOC_MOCHILA; break;
+			case A_PERDE: this.val[a.a] = LOC_NENHURES; break;
+			case A_COLOCA: this.val[a.a] = LOC_SALA(a.b); break;
+			case A_VAI: this.enterRoom(a.a, io); break;
+			case A_SOM: this.play(io, a.s); break;
+			case A_DESCREVE: this.look(io); break;
+			case A_MORRE:
+				if (!(this.result & (MOTOR_MORREU | MOTOR_GANHOU))) {
+					this.result |= MOTOR_MORREU;
+					this.sound(io, "morte");
+					this.sayf(io, `Fim do jogo. Fizeste ${this.score} pontos de ${this.maxScore}. Podes começar de novo.`);
+				}
+				break;
+			case A_VENCE:
+				if (!(this.result & (MOTOR_MORREU | MOTOR_GANHOU))) {
+					this.result |= MOTOR_GANHOU;
+					this.sound(io, "vitoria");
+					this.sayf(io, `Ganhaste! Fizeste ${this.score} pontos de ${this.maxScore}, em ${this.moves} ${this.moves === 1 ? "jogada" : "jogadas"}.`);
+				}
+				break;
+			}
+			if (this.result & (MOTOR_MORREU | MOTOR_GANHOU)) break;
+		}
+	}
+	runRule(ri, io) { this.runRuleX(ri, io, false); }
+
+	/* ---------- salas ---------- */
+	curRoom() { return this.rooms[this.syms[this.room].idx]; }
+	roomName() { return this.expand(this.curRoom().name, 96); }
+	curVar(kind) {
+		for (const v of this.vars) {
+			if (v.room !== this.room || v.kind !== kind) continue;
+			let ok = true;
+			for (let k = 0; k < v.nc && ok; k++) ok = this.condOk(this.conds[v.c0 + k]);
+			if (ok) return v;
+		}
+		return null;
+	}
+	ambient() { const v = this.curVar(VAR_AMB); return v ? v.file : ""; }
+	image() { const v = this.curVar(VAR_IMG); return v ? v.file : null; }
+	describeImage(io) { const v = this.curVar(VAR_IMG); if (!v) return false; this.sayTxt(io, v.legend); return true; }
+	joinNames(syms) {
+		let o = "";
+		syms.forEach((s, i) => { o += (i === 0 ? "" : i === syms.length - 1 ? " e " : ", ") + this.objName(s); });
+		return cut(o, 399);
+	}
+	look(io) {
+		const r = this.findRule(MV.OLHAR, 0, 0);
+		if (r >= 0) this.runRuleX(r, io, true);
+		else this.sayTxt(io, this.curRoom().txt);
+		if (this.noLists) return;
+		const things = [], people = [];
+		for (const o of this.objs) {
+			if (this.val[o.sym] !== LOC_SALA(this.room)) continue;
+			if (o.type === T_COISA && things.length < MAX_OPTS) things.push(o.sym);
+			else if (o.type === T_PESSOA && people.length < MAX_OPTS) people.push(o.sym);
+		}
+		if (people.length) this.sayf(io, `${people.length === 1 ? "Está" : "Estão"} aqui ${this.joinNames(people)}.`);
+		if (things.length) this.sayf(io, `Vês: ${this.joinNames(things)}.`);
+	}
+	enterRoom(room, io) {
+		this.room = room;
+		this.result |= MOTOR_MUDOU_SALA;
+		this.look(io);
+		const r = this.findRule(RV_ENTRAR, room, 0);
+		if (r >= 0) this.runRule(r, io);
+	}
+	intro_(io) { this.sayTxt(io, this.intro); }
+	about_(io) { if (!this.about.len) return false; this.sayTxt(io, this.about); return true; }
+	sayScore(io) {
+		const j = this.moves === 1 ? "jogada" : "jogadas";
+		if (this.maxScore) this.sayf(io, `Tens ${this.score} pontos de ${this.maxScore}, em ${this.moves} ${j}.`);
+		else this.sayf(io, `${this.moves} ${j}.`);
+	}
+
+	/* ---------- menus ---------- */
+	addOpt(out, id, raw) {
+		if (out.length >= MAX_OPTS) return;
+		if (out.some((o) => o.id === id)) return;
+		out.push({ id, name: this.expand(raw, 96) });
+	}
+	addObjs(out, where, mask, except) {
+		for (const o of this.objs) {
+			if (o.sym === except || this.val[o.sym] !== where || !(mask & (1 << o.type))) continue;
+			this.addOpt(out, o.sym, o.name);
+		}
+	}
+	options(v) {
+		const out = [], here = LOC_SALA(this.room);
+		const ALL = 7, THINGS = 3, PEOPLE = 4;
+		switch (v) {
+		case MV.OLHAR:
+			this.addOpt(out, 0, "Em volta");
+			this.addObjs(out, here, ALL, -1);
+			this.addObjs(out, LOC_MOCHILA, ALL, -1);
+			break;
+		case MV.FALAR: this.addObjs(out, here, PEOPLE, -1); break;
+		case MV.APANHAR: this.addObjs(out, here, THINGS, -1); break;
+		case MV.USAR: case MV.DAR: case MV.MOCHILA: this.addObjs(out, LOC_MOCHILA, ALL, -1); break;
+		case MV.IR:
+			for (const e of this.exits) {
+				if (e.from !== this.room) continue;
+				this.addOpt(out, e.to, e.label || this.rooms[this.syms[e.to].idx].name);
+			}
+			break;
+		case MV.TENTAR:
+			for (const r of this.rules) {
+				if (r.verb !== MV.TENTAR || !this.ruleOk(r)) continue;
+				let lab;
+				if (r.label) lab = cut(r.label, 99);
+				else {
+					lab = cut(this.syms[r.a].name, 99).replace(/_/g, " ");
+					if (lab[0] >= "a" && lab[0] <= "z") lab = lab[0].toUpperCase() + lab.slice(1);
+				}
+				this.addOpt(out, r.a, lab);
+			}
+			break;
+		}
+		return out;
+	}
+	options2(v, a) {
+		const out = [], here = LOC_SALA(this.room);
+		switch (v) {
+		case MV.FALAR:
+			for (const r of this.rules) {
+				if (r.verb !== MV.FALAR || !Motor.slot(r.a, a) || !r.b || r.b === SYM_ANY || !this.ruleOk(r)) continue;
+				this.addOpt(out, r.b, this.topics[this.syms[r.b].idx].name);
+			}
+			break;
+		case MV.USAR:
+			if (this.anyRule(MV.USAR, a, 0)) return out;
+			if (this.anyRule(MV.USAR, a, SYM_MIM)) this.addOpt(out, SYM_MIM, "Em mim");
+			this.addObjs(out, here, 7, a);
+			this.addObjs(out, LOC_MOCHILA, 7, a);
+			break;
+		case MV.DAR: this.addObjs(out, here, 4, a); break;
+		}
+		return out;
+	}
+
+	/* ---------- acções ---------- */
+	act(v, a, b, io) {
+		if (b < 0) b = 0;
+		this.result = MOTOR_OK;
+		if (this.moves < 65000) this.moves++;
+		const verb = v === MV.MOCHILA ? MV.OLHAR : v;
+		const r = this.findRule(verb, a, b);
+		if (r >= 0) this.runRule(r, io);
+		else {
+			const nm = a > 0 && a < this.syms.length && this.syms[a].kind === K_OBJ ? this.objName(a) : "";
+			switch (verb) {
+			case MV.OLHAR:
+				if (a === 0) this.look(io);
+				else if (this.objs[this.syms[a].idx].txt.len) this.sayTxt(io, this.objs[this.syms[a].idx].txt);
+				else this.sayf(io, "Nada de especial.");
+				break;
+			case MV.FALAR:
+				this.sayf(io, b ? `${nm} não tem nada a dizer sobre isso.` : `${nm} olha para ti e encolhe os ombros.`);
+				break;
+			case MV.APANHAR: {
+				const o = this.objs[this.syms[a].idx];
+				if (o.type === T_COISA) {
+					this.val[a] = LOC_MOCHILA;
+					this.sayf(io, `Guardaste na mochila: ${nm}.`);
+				} else this.sayf(io, "Isso não sai do sítio.");
+				break;
+			}
+			case MV.USAR:
+				this.sayf(io, b ? `Usar ${nm} em ${this.objName(b)} não dá nada.` : "Não sabes o que fazer com isso aqui.");
+				break;
+			case MV.DAR:
+				this.sayf(io, b ? `${this.objName(b)} não quer isso.` : "Não há aqui ninguém a quem dar.");
+				break;
+			case MV.IR:
+				if (a > 0 && this.syms[a].kind === K_SALA) {
+					const snd = this.rooms[this.syms[a].idx].enterSnd;
+					this.play(io, snd || "passos");
+					this.enterRoom(a, io);
+				}
+				break;
+			default:
+				this.sayf(io, "Nada acontece.");
+			}
+		}
+		for (let i = 0; i < this.rules.length && !(this.result & (MOTOR_MORREU | MOTOR_GANHOU)); i++)
+			if (this.rules[i].verb === RV_DEPOIS && this.ruleOk(this.rules[i])) this.runRule(i, io);
+		return this.result;
+	}
+
+	/* ---------- gravação (no browser) ---------- */
+	save() {
+		return { fsize: this.fsize, nsym: this.syms.length, room: this.room, character: this.character, score: this.score,
+			moves: this.moves, rnd: this.rnd, val: Array.from(this.val) };
+	}
+	restore(s) {
+		if (!s || s.fsize !== this.fsize || s.nsym !== this.syms.length || !this.syms[s.room] ||
+			this.syms[s.room].kind !== K_SALA) return false;
+		this.val = Int16Array.from(s.val);
+		Object.assign(this, { room: s.room, character: s.character, score: s.score, moves: s.moves, rnd: s.rnd });
+		return true;
+	}
+}
+
+/* Abre um jogo: files = { caminho: Uint8Array }; procura o jogo.txt (ou o
+ * único .txt que começa por JOGO:). Devolve { motor } ou { err }. */
+function carregar(files) {
+	let main = Object.keys(files).find((k) => k.toLowerCase() === "jogo.txt");
+	if (!main) {
+		const txts = Object.keys(files).filter((k) => /\.txt$/i.test(k) && !k.includes("/"));
+		main = txts.find((k) => /^(﻿)?(#[^\n]*\n|\s*\n)*JOGO:/.test(dec.decode(files[k].subarray(0, 4000))));
+	}
+	if (!main) return { err: "Não encontrei o ficheiro do jogo: chame-lhe jogo.txt, ou comece-o por JOGO: e o título." };
+	const m = new Motor();
+	if (!m.load(files, main)) return { err: m.err, main };
+	return { motor: m, main };
+}
+
+const api = { Motor, carregar, MV, MOTOR_OK, MOTOR_MORREU, MOTOR_GANHOU, MOTOR_MUDOU_SALA, VERB_NAMES };
+if (typeof module !== "undefined" && module.exports) module.exports = api;
+else global.MotorJogos = api;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>
+"use strict";
+const { carregar, MV, VERB_NAMES, MOTOR_MORREU, MOTOR_GANHOU } = window.MotorJogos;
+const $ = (s) => document.querySelector(s);
+let files = {}, folder = "jogo", motor = null, mainName = "jogo.txt";
+
+/* ---------------- zip ---------------- */
+async function unzip(buf) {
+	const u8 = new Uint8Array(buf), dv = new DataView(buf);
+	let e = u8.length - 22;
+	while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+	if (e < 0) throw new Error("o ficheiro não é um zip válido");
+	const count = dv.getUint16(e + 10, true);
+	let p = dv.getUint32(e + 16, true);
+	const out = {};
+	for (let i = 0; i < count; i++) {
+		if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("zip estragado");
+		const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+		const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+		const off = dv.getUint32(p + 42, true);
+		const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+		p += 46 + nlen + xlen + clen;
+		if (name.endsWith("/")) continue;
+		const lo = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+		const data = u8.subarray(lo, lo + csize);
+		if (method === 0) out[name] = data.slice();
+		else if (method === 8) {
+			const ds = new DecompressionStream("deflate-raw");
+			out[name] = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer());
+		} else throw new Error("o zip usa uma compressão que não conheço");
+	}
+	return out;
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(entries) {
+	const enc = new TextEncoder(), parts = [], cd = [];
+	let off = 0;
+	for (const [name, data] of entries) {
+		const nb = enc.encode(name), crc = crc32(data);
+		const h = new DataView(new ArrayBuffer(30));
+		h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+		h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+		h.setUint16(26, nb.length, true);
+		parts.push(new Uint8Array(h.buffer), nb, data);
+		const c = new DataView(new ArrayBuffer(46));
+		c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+		c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+		c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+		cd.push(new Uint8Array(c.buffer), nb);
+		off += 30 + nb.length + data.length;
+	}
+	const cdSize = cd.reduce((s, x) => s + x.length, 0);
+	const end = new DataView(new ArrayBuffer(22));
+	end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+	end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
+	return new Blob([...parts, ...cd, new Uint8Array(end.buffer)], { type: "application/zip" });
+}
+
+/* ---------------- abrir ---------------- */
+const junk = (n) => n.startsWith("__MACOSX/") || /(^|\/)\._/.test(n) || /(^|\/)\.DS_Store$/.test(n);
+function normalise(raw) {
+	/* tira a pasta de cima (a do jogo.txt) e o lixo do Mac */
+	const names = Object.keys(raw).filter((n) => !junk(n));
+	const j = names.filter((n) => /(^|\/)jogo\.txt$/i.test(n)).sort((a, b) => a.length - b.length)[0];
+	const prefix = j ? j.slice(0, j.length - 8) : "";
+	const out = {};
+	for (const n of names) if (n.startsWith(prefix)) out[n.slice(prefix.length)] = raw[n];
+	return { files: out, prefix };
+}
+async function openFiles(list, name) {
+	let raw = {};
+	for (const f of list) {
+		const buf = await f.arrayBuffer();
+		const rel = f.webkitRelativePath || f.name;
+		if (/\.zip$/i.test(f.name)) {
+			try { Object.assign(raw, await unzip(buf)); } catch (e) { return show(null, "O pacote não abre: " + e.message + "."); }
+			name = name || f.name.replace(/\.zip$/i, "");
+		} else raw[rel] = new Uint8Array(buf);
+	}
+	const n = normalise(raw);
+	files = n.files;
+	folder = (n.prefix.replace(/\/$/, "").split("/").pop()) || name || "jogo";
+	check();
+}
+function check() {
+	const r = carregar(files);
+	motor = r.motor || null;
+	mainName = r.main || "jogo.txt";
+	show(r.motor, r.err);
+}
+function show(m, err) {
+	$("#resultado").hidden = false;
+	$("#jogo").hidden = true;
+	const v = $("#verificacao");
+	if (!m) {
+		v.innerHTML = '<p class="erro"></p>';
+		v.firstChild.textContent = "Este jogo tem um erro e não abre no aparelho. " + (err || "");
+	} else {
+		const imgs = m.vars.filter((x) => x.kind === 0).length, rooms = m.rooms.length, rules = m.rules.length;
+		v.innerHTML = '<p class="ok"></p><p></p>';
+		v.children[0].textContent = "Sem erros: «" + m.title + "» abre no aparelho.";
+		v.children[1].textContent = `${rooms} salas, ${m.objs.length} objectos e pessoas, ${rules} regras, ${imgs} imagens. Pontuação máxima: ${m.maxScore}.`;
+		const warn = [];
+		for (const x of m.vars) if (x.kind === 0 && !/\.png$/i.test(x.file)) warn.push(`A imagem ${x.file} não é PNG: o aparelho só mostra PNG.`);
+		for (const [n, d] of Object.entries(files)) if (/\.png$/i.test(n) && d[24 + 4] !== undefined) {
+			const w = (d[16] << 24 | d[17] << 16 | d[18] << 8 | d[19]) >>> 0, h = (d[20] << 24 | d[21] << 16 | d[22] << 8 | d[23]) >>> 0;
+			if (d[28] === 1) warn.push(`A imagem ${n} está entrelaçada: grave-a outra vez sem entrelaçamento, senão não aparece no aparelho.`);
+			if (w > 1500) warn.push(`A imagem ${n} tem ${w} pontos de largura: use no máximo 1500 (o ideal é 240 ou 480).`);
+			/* memória: o aparelho descomprime com uma janela do tamanho da imagem
+			 * descomprimida (no máximo 32 KB); acima de 8 KB pode faltar com música */
+			const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[d[25]] || 1, raw = h * (Math.ceil(w * ch * d[24] / 8) + 1);
+			if (w <= 1500 && raw > 8192) warn.push(`A imagem ${n} ocupa ${Math.round(raw / 1024)} KB descomprimida: no aparelho pode não aparecer quando há música a tocar. O ideal é 240 por 64 pontos com até 16 cores (paleta de 4 bits, 8 KB); o programa tools/png_jogo.py converte-a.`);
+		}
+		for (const w of warn) { const p = document.createElement("p"); p.className = "erro"; p.textContent = "Aviso: " + w; v.appendChild(p); }
+	}
+	$("#b-jogar").disabled = !m;
+	$("#b-zip").disabled = !Object.keys(files).length;
+	const tb = $("#lista tbody");
+	tb.innerHTML = "";
+	const usedFiles = new Set(m ? [mainName, ...m.vars.map((x) => x.file), ...m.acts.filter((a) => a.s && a.s.includes(".")).map((a) => a.s),
+		...m.rooms.map((r) => r.enterSnd).filter((s) => s.includes("."))].map((s) => s.toLowerCase()) : []);
+	for (const [n, d] of Object.entries(files).sort()) {
+		const tr = document.createElement("tr");
+		for (const t of [n, Math.ceil(d.length / 1024) + " KB", usedFiles.has(n.toLowerCase()) ? "sim" : "não"]) {
+			const td = document.createElement("td"); td.textContent = t; tr.appendChild(td);
+		}
+		tb.appendChild(tr);
+	}
+	v.focus && v.setAttribute("tabindex", "-1");
+	v.focus();
+}
+$("#ficheiros").addEventListener("change", (e) => openFiles(e.target.files));
+$("#pasta").addEventListener("change", (e) => openFiles(e.target.files));
+for (const b of document.querySelectorAll("[data-exemplo]")) b.addEventListener("click", async () => {
+	try {
+		const r = await fetch("exemplos/" + b.dataset.exemplo);
+		if (!r.ok) throw new Error();
+		const blob = await r.blob();
+		await openFiles([new File([blob], b.dataset.exemplo)], b.dataset.exemplo.replace(/\.zip$/, ""));
+	} catch (e) { show(null, "Não foi possível descarregar o exemplo."); }
+});
+$("#b-zip").addEventListener("click", () => {
+	const entries = Object.entries(files).sort().map(([n, d]) => [folder + "/" + n, d]);
+	const a = document.createElement("a");
+	a.href = URL.createObjectURL(makeZip(entries));
+	a.download = folder + ".zip";
+	a.click();
+});
+
+/* ---------------- sons ---------------- */
+let ac = null;
+function audio() { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); return ac; }
+let tq = 0;
+function tone(type, f0, f1, ms, vol) {
+	const c = audio(), t = Math.max(c.currentTime, tq);
+	if (type === "noise") {
+		const n = c.createBufferSource(), b = c.createBuffer(1, Math.max(1, c.sampleRate * ms / 1000), c.sampleRate);
+		const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+		const flt = c.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.setValueAtTime(f0, t);
+		flt.frequency.linearRampToValueAtTime(f1, t + ms / 1000);
+		const g = c.createGain(); g.gain.value = vol / 100;
+		n.buffer = b; n.connect(flt).connect(g).connect(c.destination); n.start(t);
+	} else {
+		const o = c.createOscillator(), g = c.createGain();
+		o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + ms / 1000);
+		g.gain.setValueAtTime(vol / 300, t); g.gain.linearRampToValueAtTime(0, t + ms / 1000);
+		o.connect(g).connect(c.destination); o.start(t); o.stop(t + ms / 1000);
+	}
+	tq = t + ms / 1000;
+}
+const pause = (ms) => { tq = Math.max(audio().currentTime, tq) + ms / 1000; };
+const notes = (hz, ms, type, vol) => hz.forEach((h, i) => (h ? tone(type, h, h, ms[i], vol) : pause(ms[i])));
+const vira = (vol) => notes([392, 494, 587, 494, 392, 494, 587, 659, 587, 494, 440, 494, 392, 0, 587, 392],
+	[240, 120, 240, 120, 240, 120, 240, 120, 240, 120, 240, 120, 360, 60, 120, 480], "square", vol);
+const SONS = {
+	pontos: () => notes([784, 988, 1319], [70, 70, 140], "sine", 45),
+	morte: () => { tone("square", 392, 370, 300, 40); tone("square", 349, 330, 300, 40); tone("square", 294, 120, 900, 45); },
+	vitoria: () => notes([587, 740, 880, 1175, 0, 880, 1175], [150, 150, 150, 300, 80, 150, 600], "sine", 50),
+	passos: () => { for (let i = 0; i < 3; i++) { tone("noise", 900, 500, 45, 18); pause(170); } },
+	porta: () => { tone("square", 330, 220, 260, 12); tone("noise", 300, 120, 90, 30); },
+	sino: () => { for (let i = 0; i < 4; i++) { tone("sine", 523, 520, 500, 55 - i * 10); pause(150); } },
+	agua: () => tone("noise", 2500, 600, 450, 30),
+	cabra: () => { for (let i = 0; i < 6; i++) tone("square", i % 2 ? 560 : 620, i % 2 ? 540 : 600, 60, 30); },
+	beijo: () => { tone("noise", 4000, 4000, 25, 25); tone("sine", 1400, 1900, 50, 25); },
+	musica: () => vira(28), vira: () => vira(28),
+	moeda: () => { tone("noise", 3000, 3000, 40, 20); tone("sine", 1500, 1500, 60, 30); },
+	campainha: () => { tone("sine", 1800, 1800, 120, 25); tone("sine", 1500, 1500, 200, 20); },
+	cao: () => { for (let i = 0; i < 2; i++) { tone("square", 420, 300, 90, 35); tone("noise", 900, 600, 40, 20); pause(140); } },
+	galo: () => { tone("square", 700, 760, 120, 28); tone("square", 760, 820, 120, 28); tone("square", 900, 1100, 220, 30); tone("square", 1100, 700, 500, 26); },
+	trovao: () => tone("noise", 300, 60, 1200, 45),
+	erro: () => tone("square", 200, 180, 250, 30),
+};
+const AMB = {
+	grilos: () => { for (let i = 0; i < 3; i++) { tone("sine", 4200, 4200, 30, 8); pause(40); } },
+	fonte: () => tone("noise", 1800, 1500, 700, 6), copos: () => { tone("sine", 2600, 2600, 30, 12); pause(120); tone("sine", 3100, 3100, 30, 10); },
+	pinga: () => tone("sine", 1300, 800, 40, 14), campainha: () => Math.random() < .33 && tone("sine", 1800, 1800, 120, 10),
+	igreja: () => tone("sine", 110, 110, 900, 8), ribeira: () => tone("noise", 1200, 900, 900, 8),
+	borbulhar: () => { for (let i = 0; i < 3; i++) { const f = 220 + Math.random() * 255; tone("sine", f, f + 80, 40, 12); pause(90); } },
+	arraial: () => notes([392, 440, 392, 349, 330], [400, 200, 400, 400, 700], "sine", 10), vira: () => vira(10),
+	vento: () => { tone("noise", 600, 1400, 900, 7); tone("noise", 1400, 500, 900, 6); },
+	mar: () => { tone("noise", 500, 1500, 1200, 9); tone("noise", 1500, 400, 1500, 7); },
+	passaros: () => { for (let i = 0; i < 3; i++) { const f = 2500 + Math.random() * 1000; tone("sine", f, f + 600, 60, 8); pause(80); } },
+	galinhas: () => { for (let i = 0; i < 3; i++) tone("square", 500 + i * 40, 450, 70, 8); },
+};
+const blobUrl = {};
+function fileUrl(name) {
+	const k = Object.keys(files).find((x) => x.toLowerCase() === name.toLowerCase());
+	if (!k) return null;
+	if (!blobUrl[k]) blobUrl[k] = URL.createObjectURL(new Blob([files[k]], { type: /\.wav$/i.test(k) ? "audio/wav" : /\.png$/i.test(k) ? "image/png" : "audio/mpeg" }));
+	return blobUrl[k];
+}
+let fx = null, amb = null, ambName = "";
+function playFile(name, loop) {
+	const u = fileUrl(name);
+	if (!u) return null;
+	const a = new Audio(u);
+	a.loop = loop;
+	a.volume = loop ? 0.35 : 0.8;
+	a.play().catch(() => {});
+	return a;
+}
+function sound(n) {
+	if (!$("#sons").checked) return;
+	if (n.startsWith("ficheiro:")) {
+		if (amb) { amb.pause(); amb = null; ambName = ""; }
+		if (fx) fx.pause();
+		fx = playFile(n.slice(9), false);
+	} else if (SONS[n]) SONS[n]();
+}
+function ambient(tick) {
+	if (!motor) return;
+	const a = $("#sons").checked ? motor.ambient() : "";
+	if (a.includes(".")) {
+		if (ambName !== a && (!fx || fx.ended || fx.paused)) {
+			if (amb) amb.pause();
+			amb = playFile(a, true);
+			ambName = a;
+		}
+		return;
+	}
+	if (amb) { amb.pause(); amb = null; ambName = ""; }
+	if (tick && a && AMB[a]) AMB[a]();
+}
+setInterval(() => ambient(true), 8000);
+
+/* ---------------- jogar ---------------- */
+let said = [];
+const io = { say: (t) => said.push(t), sound };
+function speak(text) {
+	if (!$("#voz").checked || !window.speechSynthesis) return;
+	speechSynthesis.cancel();
+	const u = new SpeechSynthesisUtterance(text);
+	u.lang = "pt-PT";
+	speechSynthesis.speak(u);
+}
+function flush() {
+	const box = $("#texto");
+	box.innerHTML = "";
+	for (const t of said) { const p = document.createElement("p"); p.textContent = t; box.appendChild(p); }
+	speak(said.join(" "));
+	said = [];
+	draw();
+	if (motor.maxScore) $("#estado").textContent = `${motor.roomName()}. ${motor.score} pontos de ${motor.maxScore}, ${motor.moves} ${motor.moves === 1 ? "jogada" : "jogadas"}.`;
+	else $("#estado").textContent = motor.roomName();
+}
+function draw() {
+	const cv = $("#imagem");
+	const f = motor.anyImage ? motor.image() : null;
+	cv.hidden = !motor.anyImage;
+	if (!motor.anyImage) return;
+	const ctx = cv.getContext("2d");
+	ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 240, 64);
+	if (!f) { cv.setAttribute("aria-label", "Sem imagem."); return; }
+	const u = fileUrl(f);
+	const legend = [];
+	motor.describeImage({ say: (t) => legend.push(t), sound: () => {} });
+	cv.setAttribute("aria-label", legend.join(" "));
+	if (!u) return;
+	const img = new Image();
+	img.onload = () => {
+		const s = Math.min(240 / img.width, 64 / img.height, 1), w = Math.round(img.width * s), h = Math.round(img.height * s);
+		ctx.imageSmoothingEnabled = false;
+		ctx.drawImage(img, (240 - w) >> 1, (64 - h) >> 1, w, h);
+	};
+	img.src = u;
+}
+function saveGame() { try { localStorage.setItem("csda-jogo:" + motor.title, JSON.stringify(motor.save())); } catch (e) {} }
+function menu(title, opts, onPick, back) {
+	const nav = $("#menu");
+	nav.innerHTML = "";
+	const h = document.createElement("h3"); h.textContent = title; h.tabIndex = -1; nav.appendChild(h);
+	const ul = document.createElement("ul");
+	for (const o of opts) {
+		const li = document.createElement("li"), b = document.createElement("button");
+		b.type = "button"; b.textContent = o.name; b.addEventListener("click", () => onPick(o.id));
+		li.appendChild(b); ul.appendChild(li);
+	}
+	if (back) { const li = document.createElement("li"), b = document.createElement("button"); b.type = "button"; b.textContent = "Voltar"; b.addEventListener("click", back); li.appendChild(b); ul.appendChild(li); }
+	nav.appendChild(ul);
+	const first = ul.querySelector("button");
+	if (first) first.focus();
+}
+function mainMenu() {
+	const opts = [];
+	for (let v = 0; v < MV.COUNT; v++) if (motor.used[v]) opts.push({ id: v, name: VERB_NAMES[v] });
+	opts.push({ id: 100, name: "Repetir" });
+	if (motor.anyImage) opts.push({ id: 101, name: "Descrever a imagem" });
+	opts.push({ id: 102, name: "Pontuação" }, { id: 103, name: "Novo jogo" });
+	menu("Acções", opts, (id) => {
+		if (id < 100) return verb(id);
+		if (id === 100) { said = Array.from($("#texto").querySelectorAll("p")).map((p) => p.textContent); flush(); }
+		if (id === 101) { if (!motor.describeImage(io)) said.push("Aqui não há imagem."); flush(); }
+		if (id === 102) { motor.sayScore(io); flush(); }
+		if (id === 103) return startNew();
+		mainMenu();
+	});
+}
+function verb(v) {
+	const o = motor.options(v);
+	if (!o.length) {
+		said.push(v === MV.MOCHILA || v === MV.USAR || v === MV.DAR ? "A mochila está vazia." : v === MV.FALAR ? "Não há ninguém aqui com quem falar."
+			: v === MV.TENTAR ? "Não há nada de especial para tentar aqui." : "Não há nada para isso aqui.");
+		flush(); return mainMenu();
+	}
+	menu(VERB_NAMES[v], o, (a) => {
+		const o2 = motor.options2(v, a);
+		if (!o2.length) return act(v, a, -1);
+		const an = o.find((x) => x.id === a).name;
+		menu(v === MV.FALAR ? `Falar com ${an} sobre` : `${VERB_NAMES[v]} ${an} ${v === MV.USAR ? "em" : "a"}`, o2, (b) => act(v, a, b), () => verb(v));
+	}, mainMenu);
+}
+function act(v, a, b) {
+	const r = motor.act(v, a, b, io);
+	flush();
+	ambient(false);
+	if (r & (MOTOR_MORREU | MOTOR_GANHOU)) {
+		try { localStorage.removeItem("csda-jogo:" + motor.title); } catch (e) {}
+		menu("Fim do jogo", [{ id: 1, name: "Jogar outra vez" }], startNew);
+		return;
+	}
+	saveGame();
+	mainMenu();
+}
+function startNew() {
+	const begin = (c) => {
+		motor.newGame(c);
+		motor.intro_(io);
+		said.push("Escolha as acções nos botões por baixo do texto.");
+		motor.look(io);
+		flush();
+		ambient(false);
+		saveGame();
+		mainMenu();
+	};
+	if (motor.chars.length > 1) {
+		const D3 = ["masculino", "feminino", "género neutro"];
+		menu("Personagem", motor.chars.map((n, i) => ({ id: i, name: motor.chars.length === 3 ? `${n}, ${D3[i]}` : n })), begin);
+	} else begin(0);
+}
+$("#b-jogar").addEventListener("click", () => {
+	if (!motor) return;
+	$("#jogo").hidden = false;
+	$("#titulo-jogo").textContent = motor.title;
+	audio();
+	let saved = null;
+	try { saved = JSON.parse(localStorage.getItem("csda-jogo:" + motor.title)); } catch (e) {}
+	if (saved && motor.restore(saved)) {
+		menu(motor.title, [{ id: 0, name: "Continuar" }, { id: 1, name: "Novo jogo" }], (id) => {
+			if (id === 1) return startNew();
+			said.push("Continuas onde ficaste."); motor.look(io); flush(); ambient(false); mainMenu();
+		});
+	} else startNew();
+});
+</script>
+</body>
+</html>
